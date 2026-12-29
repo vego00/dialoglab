@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment & Vercel
+.env
+.env.*
+!.env.example
+.vercel/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>대화나침반 · AI 대화 트리 &amp; 프롬프트 습관 코치 에이전트</title>
+<style>
+  :root {
+    --bg: #f6f7fa;
+    --surface: #ffffff;
+    --surface-2: #f1f3f7;
+    --surface-3: #e8ecf3;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --ok: #059669;
+    --ok-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --bad: #dc2626;
+    --bad-soft: #fef2f2;
+    --claude: #d97706;
+    --codex: #059669;
+    --agy: #2563eb;
+    --chatgpt: #10a37f;
+    --gemini: #4285f4;
+    --pasted: #7c3aed;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.14);
+  }
+  [data-theme="dark"] {
+    --bg: #0b0e14;
+    --surface: #121722;
+    --surface-2: #192030;
+    --surface-3: #222c40;
+    --ink: #f1f5f9;
+    --ink-2: #cbd5e1;
+    --muted: #8b97ad;
+    --line: #232c3e;
+    --line-strong: #36435c;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.15);
+    --ok: #10b981;
+    --ok-soft: rgba(16, 185, 129, 0.14);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --bad: #f87171;
+    --bad-soft: rgba(239, 68, 68, 0.15);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.45);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .mono { font-family: ui-monospace, 'SFMono-Regular', 'Consolas', 'D2Coding', monospace; font-variant-numeric: tabular-nums; }
+  [hidden] { display: none !important; }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    min-height: 56px; background: var(--surface); border-bottom: 1px solid var(--line);
+    padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-text { min-width: 0; }
+  .brand-text h1 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .brand-text span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .engine-badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; position: relative; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .pill-accent { color: var(--accent); background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.28); }
+  .pill-ok { color: var(--ok); background: var(--ok-soft); border-color: rgba(5, 150, 105, 0.28); }
+  .pill-warn { color: var(--warn); background: var(--warn-soft); border-color: rgba(217, 119, 6, 0.28); }
+  .pill-bad { color: var(--bad); background: var(--bad-soft); border-color: rgba(220, 38, 38, 0.28); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+  .btn {
+    height: 32px; padding: 0 11px; border-radius: 7px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .12s, border-color .12s, color .12s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.soft { background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.3); color: var(--accent); }
+  .btn.soft:hover:not(:disabled) { background: var(--accent); color: #fff; }
+  .btn.sm { height: 27px; padding: 0 9px; font-size: 12px; border-radius: 6px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .select, .input {
+    height: 32px; padding: 0 10px; border-radius: 7px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    color: var(--ink); font-size: 12.5px;
+  }
+
+  /* Split Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(360px, 44%) minmax(420px, 56%);
+    height: calc(100vh - 58px);
+    overflow: hidden;
+  }
+
+  /* Left Pane: Conversation Tree & Metrics */
+  .left-pane {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; max-width: 100%;
+    border-right: 1px solid var(--line); background: var(--bg);
+  }
+  .pane-controls {
+    padding: 10px 12px; background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; min-width: 0;
+  }
+  .ctrl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .seg {
+    display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px;
+    overflow: hidden; background: var(--surface-2); max-width: 100%; flex-wrap: wrap;
+  }
+  .seg button {
+    height: 28px; padding: 0 9px; border: 0; background: transparent;
+    color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.active { background: var(--surface); color: var(--ink); }
+  #session-select { flex: 1 1 200px; min-width: 0; max-width: 100%; width: 100%; }
+
+  .metrics-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--surface); border-bottom: 1px solid var(--line); flex-shrink: 0;
+  }
+  .m-cell { padding: 9px 12px; border-left: 1px solid var(--line); }
+  .m-cell:first-child { border-left: 0; }
+  .m-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .m-val { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; margin-top: 1px; }
+
+  .session-subbar {
+    padding: 8px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    flex-shrink: 0; font-size: 12px; color: var(--ink-2);
+  }
+  .session-subbar-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+
+  .tree-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 10px 12px; min-height: 160px;
+  }
+  .tree-wrap { position: relative; }
+  .tree-wrap svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .tree-wrap ol { list-style: none; }
+  .t-row {
+    display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 7px;
+    background: transparent; cursor: pointer;
+    padding: 7px 10px 7px calc(var(--gutter, 42px) + 6px); min-height: 46px;
+    transition: background .1s, border-color .1s;
+  }
+  .t-row:hover { background: var(--surface); border-color: var(--line); }
+  .t-row[aria-selected="true"] { background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.35); }
+  .t-row.flash { animation: flashRow 1.4s ease; }
+  @keyframes flashRow {
+    0% { background: rgba(37, 99, 235, 0.32); }
+    100% { background: var(--accent-soft); }
+  }
+  .t-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 11.5px; color: var(--muted); }
+  .t-meta b { color: var(--ink); font-weight: 700; }
+  .t-meta .rel-cor { color: var(--bad); font-weight: 700; }
+  .t-meta .rel-branch { color: var(--accent); font-weight: 700; }
+  .t-say {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; overflow-wrap: anywhere; word-break: keep-all;
+    color: var(--ink); font-size: 13px; margin-top: 2px;
+  }
+
+  /* Turn Inspector (bottom of left pane) */
+  .turn-inspector {
+    flex-shrink: 0; max-height: 36%; overflow-y: auto;
+    background: var(--surface); border-top: 1px solid var(--line-strong);
+    padding: 12px 14px;
+  }
+  .ti-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .ti-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .ti-box {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 8px 10px; font-size: 12.5px; color: var(--ink-2);
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 110px; overflow-y: auto;
+  }
+  .ti-sub { font-size: 11.5px; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+  .err-chip {
+    margin-top: 6px; padding: 6px 9px; border-radius: 6px;
+    background: var(--bad-soft); border: 1px solid rgba(220, 38, 38, 0.25);
+    font-size: 11.5px; color: var(--bad); overflow-wrap: anywhere;
+  }
+
+  /* Right Pane: Deep Agent Coach Chat */
+  .right-pane {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; max-width: 100%; background: var(--surface);
+  }
+  .chat-head {
+    padding: 11px 16px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+  }
+  .chat-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .chat-head-title { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
+
+  .chat-feed {
+    flex: 1 1 auto; overflow-y: auto; padding: 18px 20px 24px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  /* Empty Welcome State */
+  .welcome-card {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--bg); padding: 18px;
+  }
+  .welcome-card h2 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .welcome-card p { font-size: 13px; color: var(--ink-2); margin-bottom: 14px; }
+  .loop-steps {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px;
+  }
+  .loop-step {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 11px;
+  }
+  .loop-step .st-num { font-size: 11px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+  .loop-step .st-title { font-size: 12.5px; font-weight: 700; margin-bottom: 2px; }
+  .loop-step .st-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .starter-list { display: flex; flex-direction: column; gap: 7px; }
+  .starter-btn {
+    text-align: left; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    cursor: pointer; font-size: 12.5px; color: var(--ink); font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transition: border-color .12s, background .12s;
+  }
+  .starter-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+  /* Chat Messages */
+  .msg { display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
+  .msg-user { align-items: flex-end; }
+  .msg-user .bubble {
+    background: var(--accent); color: #fff;
+    padding: 10px 14px; border-radius: 12px 12px 3px 12px;
+    max-width: 86%; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .msg-ctx-tag { font-size: 11px; color: var(--muted); }
+
+  .msg-agent { align-items: stretch; }
+  .agent-card {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-sm);
+  }
+
+  /* Agentic Trace Box */
+  .trace-box {
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); margin-bottom: 12px; overflow: hidden;
+  }
+  .trace-summary {
+    padding: 8px 11px; cursor: pointer; list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; font-weight: 700; color: var(--ink-2); user-select: none;
+  }
+  .trace-summary::-webkit-details-marker { display: none; }
+  .trace-summary-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .spinner {
+    width: 12px; height: 12px; border: 2px solid var(--line-strong); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .75s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .trace-body {
+    border-top: 1px solid var(--line); padding: 10px 11px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .trace-sec-title { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+
+  .todo-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .todo-item { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; color: var(--ink-2); }
+  .todo-item.done { color: var(--muted); text-decoration: line-through; }
+  .todo-icon { font-size: 11.5px; line-height: 1.5; flex-shrink: 0; }
+
+  .tool-list { display: flex; flex-direction: column; gap: 6px; }
+  .tool-item {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: 7px 9px; font-size: 12px;
+  }
+  .tool-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tool-name { font-weight: 700; color: var(--accent); }
+  .tool-args { color: var(--muted); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+  .tool-res { color: var(--ink-2); font-size: 11.5px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+
+  .val-banner {
+    display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; border-radius: 6px;
+    font-size: 12px; border: 1px solid transparent;
+  }
+  .val-banner.pass { background: var(--ok-soft); border-color: rgba(5, 150, 105, 0.25); color: var(--ok); }
+  .val-banner.fail { background: var(--warn-soft); border-color: rgba(217, 119, 6, 0.28); color: var(--warn); }
+
+  /* Rendered Markdown */
+  .md { font-size: 13.5px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; word-break: keep-all; }
+  .md h1, .md h2, .md h3 { font-weight: 800; letter-spacing: -0.015em; margin: 14px 0 6px; color: var(--ink); }
+  .md h1 { font-size: 15.5px; }
+  .md h2 { font-size: 14.5px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .md h3 { font-size: 13.5px; }
+  .md > :first-child { margin-top: 0; }
+  .md p { margin: 7px 0; }
+  .md ul, .md ol { margin: 6px 0 8px 20px; }
+  .md li { margin: 3px 0; }
+  .md blockquote {
+    border-left: 3px solid var(--accent); background: var(--surface-2);
+    padding: 7px 11px; margin: 8px 0; border-radius: 0 6px 6px 0; color: var(--ink-2);
+  }
+  .md code {
+    font-family: ui-monospace, 'SFMono-Regular', 'Consolas', monospace;
+    font-size: 12px; background: var(--surface-2); color: var(--accent);
+    padding: 1px 5px; border-radius: 4px;
+  }
+  .md pre {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 10px 12px; overflow-x: auto; margin: 8px 0; position: relative;
+  }
+  .md pre code { background: none; color: var(--ink); padding: 0; font-size: 12px; line-height: 1.5; }
+  .md .turn-ref {
+    display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 4px;
+    border: 1px solid rgba(37, 99, 235, 0.35); background: var(--accent-soft);
+    color: var(--accent); font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; vertical-align: baseline;
+  }
+  .md .turn-ref:hover { background: var(--accent); color: #fff; }
+  .copy-code-btn {
+    position: absolute; top: 6px; right: 6px;
+    height: 22px; padding: 0 7px; border-radius: 4px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+    font-size: 11px; font-weight: 600; cursor: pointer; color: var(--ink-2);
+  }
+  .copy-code-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Artifacts Bar */
+  .artifacts-bar {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .artifacts-label { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+
+  /* Composer */
+  .composer-wrap {
+    padding: 12px 16px 14px; border-top: 1px solid var(--line); background: var(--surface); flex-shrink: 0;
+  }
+  .composer-ctx {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 7px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap;
+  }
+  .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+  .composer-input {
+    flex: 1; min-height: 42px; max-height: 130px; resize: none;
+    padding: 10px 12px; border-radius: 9px;
+    border: 1px solid var(--line-strong); background: var(--bg);
+    color: var(--ink); font-size: 13.5px; line-height: 1.45;
+  }
+  .composer-input:focus { background: var(--surface); }
+
+  /* Popover & Modal */
+  .popover {
+    position: absolute; top: 42px; right: 0; width: 320px; z-index: 60;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: var(--shadow-lg); padding: 14px;
+  }
+  .popover h3 { font-size: 13.5px; font-weight: 800; margin-bottom: 5px; }
+  .popover p { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.45; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    z-index: 70; display: grid; place-items: center; padding: 16px;
+  }
+  .modal {
+    width: min(640px, 100%); max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px;
+    box-shadow: var(--shadow-lg); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .modal-head h2 { font-size: 15.5px; font-weight: 800; }
+  .dropzone {
+    border: 1.5px dashed var(--line-strong); border-radius: 9px;
+    background: var(--bg); padding: 14px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--accent); background: var(--accent-soft);
+  }
+  .dropzone-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .dropzone-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .format-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .modal textarea {
+    width: 100%; min-height: 185px; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: var(--bg);
+    font-size: 12.5px; line-height: 1.5; resize: vertical;
+  }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 90;
+    background: var(--ink); color: var(--surface);
+    padding: 9px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+    box-shadow: var(--shadow-lg);
+  }
+
+  @media (max-width: 960px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
+    .left-pane { border-right: 0; border-bottom: 1px solid var(--line); }
+    .tree-scroll { max-height: 360px; }
+    .right-pane { min-height: 75vh; }
+    .engine-badges { display: none; }
+    .loop-steps { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .m-cell { border-left: 0; border-top: 1px solid var(--line); }
+    .m-cell:nth-child(-n+2) { border-top: 0; }
+    .m-cell:nth-child(even) { border-left: 1px solid var(--line); }
+    .brand-text span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>대화나침반</h1>
+      <span>내 AI 대화 트리 · 프롬프트 습관 코치 에이전트</span>
+    </div>
+  </div>
+
+  <div class="engine-badges">
+    <span class="pill pill-accent mono" id="pill-engine">create_deep_agent()</span>
+    <span class="pill mono" id="pill-model">gpt-5.4-mini</span>
+    <span class="pill mono" id="pill-tools">5 Tools + Todo</span>
+  </div>
+
+  <div class="top-actions">
+    <button class="btn soft" id="btn-paste-open" type="button">내 대화 불러오기</button>
+    <button class="btn" id="btn-key-toggle" type="button">
+      <span class="dot" id="key-dot" style="background:var(--warn)"></span>
+      <span id="key-label">API 키</span>
+    </button>
+    <button class="btn" id="btn-theme" type="button">다크</button>
+
+    <div class="popover" id="key-popover" hidden>
+      <h3>OpenAI API 키 설정</h3>
+      <p id="key-status-desc">서버 키 상태를 확인 중입니다. 직접 입력한 키는 브라우저 메모리에만 보관되며 저장·기록되지 않습니다.</p>
+      <div style="display:flex;gap:6px;">
+        <input class="input mono" id="api-key-input" type="password" placeholder="sk-..." style="flex:1;min-width:0;" autocomplete="off">
+        <button class="btn primary" id="btn-key-apply" type="button">적용</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <button class="btn sm" id="btn-key-clear" type="button">입력 키 지우기</button>
+        <button class="btn sm" id="btn-key-close" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- LEFT PANE: INTERACTIVE CONVERSATION TREE -->
+  <section class="left-pane" aria-label="대화 트리 및 세션 지표">
+    <div class="pane-controls">
+      <div class="ctrl-row">
+        <div class="seg" id="agent-seg" role="group" aria-label="에이전트 필터">
+          <button class="active" data-agent="ALL" type="button">전체</button>
+          <button data-agent="Claude" type="button">Claude</button>
+          <button data-agent="Codex" type="button">Codex</button>
+          <button data-agent="Antigravity" type="button">AGY</button>
+          <button data-agent="Pasted" type="button" id="seg-pasted" hidden>불러온 대화</button>
+        </div>
+        <select class="select" id="session-select" aria-label="세션 선택"></select>
+      </div>
+    </div>
+
+    <div class="metrics-strip" id="metrics-strip">
+      <div class="m-cell"><div class="m-label">하네스 점수</div><div class="m-val mono" id="m-harness">-</div></div>
+      <div class="m-cell"><div class="m-label">만족도</div><div class="m-val mono" id="m-sat">-</div></div>
+      <div class="m-cell"><div class="m-label">도구 성공률</div><div class="m-val mono" id="m-tool">-</div></div>
+      <div class="m-cell"><div class="m-label">교정 턴</div><div class="m-val mono" id="m-cor">-</div></div>
+    </div>
+
+    <div class="session-subbar">
+      <div class="session-subbar-left" id="session-badges"></div>
+      <button class="btn sm primary" id="btn-coach-session" type="button">이 대화 전체 코칭</button>
+    </div>
+
+    <div class="tree-scroll" id="tree-scroll">
+      <div class="tree-wrap" id="tree-wrap">
+        <svg aria-hidden="true"></svg>
+        <ol id="tree-rows"></ol>
+      </div>
+    </div>
+
+    <div class="turn-inspector" id="turn-inspector" hidden>
+      <div class="ti-head">
+        <div class="ti-title" id="ti-title">U1 선택됨</div>
+        <button class="btn sm soft" id="btn-coach-turn" type="button">이 턴 집중 분석</button>
+      </div>
+      <div class="ti-box" id="ti-user-text"></div>
+      <div id="ti-linked-wrap" hidden>
+        <div class="ti-sub" id="ti-linked-label">이어진 응답 조각</div>
+        <div class="ti-box" id="ti-linked-text"></div>
+      </div>
+      <div id="ti-errors-wrap"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANE: DEEP AGENT COACHING CHATBOT -->
+  <section class="right-pane" aria-label="대화나침반 코치 에이전트">
+    <div class="chat-head">
+      <div class="chat-head-left">
+        <span class="chat-head-title">코치 에이전트</span>
+        <span class="pill" id="chat-ctx-pill">세션 로딩 중...</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn sm" id="btn-reset-chat" type="button">대화 초기화</button>
+      </div>
+    </div>
+
+    <div class="chat-feed" id="chat-feed">
+      <div class="welcome-card" id="welcome-card">
+        <h2>내 대화 트리를 조사해 프롬프트 습관을 코칭합니다</h2>
+        <p>단순 요약 챗봇이 아니라, <b>create_deep_agent()</b>가 스스로 조사 계획을 세우고 5개 커스텀 툴로 원문·성공 대조군·도구 에러를 교차 검증한 뒤 실행 가능한 개선안을 만듭니다.</p>
+        <div class="loop-steps">
+          <div class="loop-step">
+            <div class="st-num">STEP 1 · PLAN</div>
+            <div class="st-title">조사 계획 수립</div>
+            <div class="st-desc">write_todos로 탐색 단계를 분해해 실시간 체크리스트 표시</div>
+          </div>
+          <div class="loop-step">
+            <div class="st-num">STEP 2 · INVESTIGATE</div>
+            <div class="st-title">원문 · 반례 교차 조사</div>
+            <div class="st-desc">get_tree · inspect_turn · find_patterns · compare_cases 연계 호출</div>
+          </div>
+          <div class="loop-step">
+            <div class="st-num">STEP 3 · SELF-CHECK</div>
+            <div class="st-title">근거 검증 &amp; 산출물</div>
+            <div class="st-desc">validate_coaching으로 근거 턴 ID 검증 후 Before→After · AGENTS.md 작성</div>
+          </div>
+        </div>
+        <div class="starter-list" id="starter-list">
+          <button class="starter-btn" type="button" data-prompt="현재 선택한 대화 트리에서 수정 요청이나 분기가 생긴 원인을 원문 턴과 도구 에러까지 조사해 내 프롬프트 습관을 코칭해줘. Before→After 리라이트와 개인 규칙도 만들어줘.">
+            <span>이 대화에서 왜 수정·분기가 생겼는지 원문 조사하고 코칭해줘</span>
+            <span class="mono" style="font-size:11px;">→</span>
+          </button>
+          <button class="starter-btn" type="button" data-prompt="전체 세션 중 교정이 많았던 대화와 하네스 점수가 높았던 성공 대조군을 비교해서, 내 반복 습관 2가지와 다음 대화에 바로 쓸 AGENTS.md 규칙을 작성해줘.">
+            <span>성공 대화와 비교해 내 반복 습관과 개인 AGENTS.md 규칙 만들어줘</span>
+            <span class="mono" style="font-size:11px;">→</span>
+          </button>
+          <button class="starter-btn" type="button" data-prompt="현재 선택한 턴의 내 요청이 왜 애매했거나 아쉬웠는지 전후 문맥을 확인하고, 원래 의도를 보존한 Before→After 프롬프트 리라이트를 자체 검증까지 거쳐 제시해줘.">
+            <span>선택한 턴을 Before → After로 리라이트하고 자체 검증해줘</span>
+            <span class="mono" style="font-size:11px;">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer-ctx">
+        <span id="composer-ctx-text">문맥: 로딩 중</span>
+        <button class="btn sm" id="btn-clear-turn" type="button" hidden>선택 턴 해제</button>
+      </div>
+      <div class="composer-row">
+        <textarea class="composer-input" id="chat-input" rows="1" placeholder="예: 이 대화에서 내가 왜 자꾸 다시 고쳐달라고 했지? 프롬프트 개선안 만들어줘"></textarea>
+        <button class="btn primary" id="btn-send" type="button" style="height:42px;padding:0 16px;">전송</button>
+        <button class="btn" id="btn-stop" type="button" style="height:42px;padding:0 14px;" hidden>중단</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- IMPORT / PASTE OWN CONVERSATION MODAL -->
+<div class="modal-backdrop" id="paste-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="paste-modal-title">
+    <div class="modal-head">
+      <h2 id="paste-modal-title">내 대화 불러오기 (파일 업로드 · 붙여넣기)</h2>
+      <button class="btn sm" id="btn-paste-close" type="button">닫기</button>
+    </div>
+    <div class="format-chips">
+      <span class="pill">ChatGPT 복붙 · conversations.json</span>
+      <span class="pill">Claude 복붙 · JSON / JSONL</span>
+      <span class="pill">Gemini · Codex · 일반 TXT/MD</span>
+    </div>
+    <div class="dropzone" id="paste-dropzone" tabindex="0" role="button" aria-label="대화 파일 업로드">
+      <div class="dropzone-title" id="dropzone-title">여기를 클릭하거나 대화 파일을 드래그하세요 (.json · .jsonl · .md · .txt · 최대 3.5MB)</div>
+      <div class="dropzone-sub">ChatGPT/Claude/Gemini 내보내기 JSON은 여러 대화를 한 번에 불러옵니다 · 서버에 저장되지 않음</div>
+      <input type="file" id="paste-file-input" accept=".json,.jsonl,.txt,.md,.log" hidden>
+    </div>
+    <input class="input" id="paste-title" placeholder="대화 제목 (선택, 비워두면 자동 추출)">
+    <textarea id="paste-text" placeholder="파일을 올리거나 아래에 대화를 그대로 붙여넣으세요:&#10;나의 말: FastAPI로 TODO API 만들어줘&#10;ChatGPT의 말: 기본 코드를 작성했습니다...&#10;(You said/ChatGPT said, User/Assistant, Human/AI, JSON 배열 모두 자동 인식)"></textarea>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn sm" id="btn-paste-sample" type="button">ChatGPT 예시 채우기</button>
+        <button class="btn sm" id="btn-paste-clear" type="button">지우기</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="btn-paste-cancel" type="button">취소</button>
+        <button class="btn primary" id="btn-paste-submit" type="button">트리 생성하고 코칭 시작</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const AGENT_COLOR = {
+    Claude: 'var(--claude)',
+    Codex: 'var(--codex)',
+    Antigravity: 'var(--agy)',
+    ChatGPT: 'var(--chatgpt)',
+    Gemini: 'var(--gemini)',
+    Imported: 'var(--pasted)',
+    Pasted: 'var(--pasted)',
+  };
+
+  const state = {
+    health: null,
+    sessions: [],
+    sessionCache: {},
+    importedSessions: [],
+    pendingFilename: '',
+    agentFilter: 'ALL',
+    activeSessionId: null,
+    activeSession: null,
+    selectedTurnId: null,
+    apiKey: '', // memory-only BYOK, never written to storage
+    chatHistory: [],
+    streaming: false,
+    abortCtrl: null,
+  };
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  function scoreColor(v) {
+    if (v >= 82) return 'var(--ok)';
+    if (v >= 68) return 'var(--accent)';
+    if (v >= 55) return 'var(--warn)';
+    return 'var(--bad)';
+  }
+
+  // Theme
+  const savedTheme = localStorage.getItem('dn_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  $('btn-theme').textContent = savedTheme === 'dark' ? '라이트' : '다크';
+  $('btn-theme').onclick = () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('dn_theme', next);
+    $('btn-theme').textContent = next === 'dark' ? '라이트' : '다크';
+    drawTreeSvg();
+  };
+
+  // API Key Popover (memory-only)
+  function updateKeyUi() {
+    const hasServer = Boolean(state.health?.has_server_key);
+    const hasByok = Boolean(state.apiKey);
+    if (hasByok) {
+      $('key-dot').style.background = 'var(--accent)';
+      $('key-label').textContent = '내 API 키 활성';
+      $('key-status-desc').textContent = '직접 입력한 OpenAI API 키가 현재 탭 메모리에 적용되어 있습니다. 새로고침하면 자동 삭제됩니다.';
+    } else if (hasServer) {
+      $('key-dot').style.background = 'var(--ok)';
+      $('key-label').textContent = '서버 키 연결됨';
+      $('key-status-desc').textContent = '서버 환경변수(OPENAI_API_KEY)가 설정되어 키 없이 바로 체험할 수 있습니다. 원하면 본인 키로 덮어쓸 수도 있습니다.';
+    } else {
+      $('key-dot').style.background = 'var(--warn)';
+      $('key-label').textContent = 'API 키 필요';
+      $('key-status-desc').textContent = '서버에 기본 키가 설정되어 있지 않습니다. 아래에 OpenAI API 키(sk-...)를 입력해 주세요. (브라우저 메모리에만 임시 유지)';
+    }
+  }
+  $('btn-key-toggle').onclick = e => { e.stopPropagation(); $('key-popover').hidden = !$('key-popover').hidden; };
+  $('btn-key-close').onclick = () => { $('key-popover').hidden = true; };
+  $('btn-key-apply').onclick = () => {
+    const val = $('api-key-input').value.trim();
+    if (!val) { toast('API 키를 입력해 주세요.'); return; }
+    state.apiKey = val;
+    $('api-key-input').value = '';
+    $('key-popover').hidden = true;
+    updateKeyUi();
+    toast('OpenAI API 키가 현재 탭 메모리에 적용되었습니다.');
+  };
+  $('btn-key-clear').onclick = () => {
+    state.apiKey = '';
+    $('api-key-input').value = '';
+    updateKeyUi();
+    toast('입력한 API 키를 지웠습니다.');
+  };
+  document.addEventListener('click', e => {
+    if (!$('key-popover').hidden && !$('key-popover').contains(e.target) && e.target !== $('btn-key-toggle')) {
+      $('key-popover').hidden = true;
+    }
+  });
+
+  // Sessions & Tree
+  function allSessionSummaries() {
+    const imported = state.importedSessions.map(ps => ({
+      id: ps.id,
+      agent: ps.agent || 'Imported',
+      model: ps.model || 'imported',
+      workspace: ps.workspace || '불러온 대화',
+      title: ps.title,
+      source: ps.source || 'imported',
+      isImported: true,
+      metrics: ps.metrics,
+      turn_count: (ps.turns || []).length,
+    }));
+    return [...imported, ...state.sessions];
+  }
+
+  function renderSessionSelect() {
+    const all = allSessionSummaries();
+    $('seg-pasted').hidden = state.importedSessions.length === 0;
+    if (state.importedSessions.length) {
+      $('seg-pasted').textContent = `불러온 대화 (${state.importedSessions.length})`;
+    }
+    const filtered = state.agentFilter === 'ALL'
+      ? all
+      : state.agentFilter === 'Pasted'
+        ? all.filter(s => s.isImported)
+        : all.filter(s => s.agent === state.agentFilter);
+    const sel = $('session-select');
+    if (!filtered.length) {
+      sel.innerHTML = '<option value="">해당 에이전트 세션 없음</option>';
+      return;
+    }
+    sel.innerHTML = filtered.map(s => {
+      const tag = s.source === 'observer' ? 'AI' : (s.isImported || s.source === 'imported' || s.source === 'pasted') ? '불러옴' : '로그';
+      const ag = s.agent === 'Antigravity' ? 'AGY' : s.agent;
+      const har = s.metrics?.harness_score;
+      const harPart = har != null ? ` · ${Math.round(har)}점` : '';
+      const cor = s.metrics?.correction_turns ?? 0;
+      const t = (s.title || s.id).slice(0, 38);
+      return `<option value="${esc(s.id)}">[${tag} · ${esc(ag)}] ${esc(t)} (${s.turn_count || s.metrics?.human_turns || 0}턴 · 교정 ${cor}${harPart})</option>`;
+    }).join('');
+    if (!filtered.some(s => s.id === state.activeSessionId)) {
+      state.activeSessionId = filtered[0].id;
+    }
+    sel.value = state.activeSessionId;
+  }
+
+  async function loadSession(sid) {
+    if (!sid) return;
+    state.activeSessionId = sid;
+    let sess = null;
+    const imp = state.importedSessions.find(x => x.id === sid);
+    if (imp) {
+      sess = imp;
+    } else if (state.sessionCache[sid]) {
+      sess = state.sessionCache[sid];
+    } else {
+      const r = await fetch(`/api/sessions/${encodeURIComponent(sid)}`);
+      if (!r.ok) { toast('세션을 불러오지 못했습니다.'); return; }
+      sess = await r.json();
+      state.sessionCache[sid] = sess;
+    }
+    state.activeSession = sess;
+    const corTurn = (sess.turns || []).find(t => t.relation === '교정');
+    state.selectedTurnId = corTurn ? corTurn.id : (sess.turns?.[0]?.id || null);
+    renderSessionView();
+  }
+
+  function renderSessionView() {
+    const s = state.activeSession;
+    if (!s) return;
+    const m = s.metrics || {};
+    if (m.harness_score != null) {
+      $('m-harness').textContent = m.harness_score.toFixed(1);
+      $('m-harness').style.color = scoreColor(m.harness_score);
+    } else {
+      $('m-harness').textContent = '추정 없음';
+      $('m-harness').style.color = 'var(--muted)';
+    }
+    $('m-sat').textContent = m.satisfaction_score != null ? m.satisfaction_score.toFixed(1) : '-';
+    $('m-tool').textContent = m.tool_success_rate != null ? `${m.tool_success_rate.toFixed(1)}%` : '-';
+    $('m-cor').textContent = `${m.correction_turns ?? 0}건`;
+    $('m-cor').style.color = (m.correction_turns || 0) > 0 ? 'var(--bad)' : 'var(--ok)';
+
+    const srcPill = s.source === 'observer'
+      ? '<span class="pill pill-accent">AI 분기 판정</span>'
+      : (s.source === 'pasted' || s.source === 'imported')
+        ? '<span class="pill pill-accent">불러온 내 대화</span>'
+        : '<span class="pill">로그 자동 트리</span>';
+    const agColor = AGENT_COLOR[s.agent] || 'var(--muted)';
+    const skillPills = (m.skills_used || []).slice(0, 3).map(k => `<span class="pill mono">${esc(k)}</span>`).join('');
+    $('session-badges').innerHTML = `
+      ${srcPill}
+      <span class="pill"><span class="dot" style="background:${agColor}"></span><b>${esc(s.agent)}</b> · <span class="mono">${esc(s.model || '-')}</span></span>
+      ${skillPills}
+    `;
+
+    const ol = $('tree-rows');
+    const byId = Object.fromEntries((s.turns || []).map(t => [t.id, t]));
+    ol.innerHTML = (s.turns || []).map(t => {
+      const parent = t.parent ? byId[t.parent] : null;
+      const showTopic = t.topic && t.topic !== parent?.topic;
+      const relCls = t.relation === '교정' ? 'rel-cor' : (t.relation === '파생' || t.relation === '복귀') ? 'rel-branch' : '';
+      return `
+        <li data-id="${esc(t.id)}">
+          <button type="button" class="t-row" aria-selected="${t.id === state.selectedTurnId ? 'true' : 'false'}">
+            <span class="t-meta">
+              <span class="mono">${esc(t.id)}</span>
+              ${showTopic ? `<b>${esc(t.topic)}</b>` : ''}
+              <span class="${relCls}">${esc(t.relation || '이어감')}</span>
+              ${t.target ? `<span class="mono" style="font-size:10.5px;">← ${esc(t.target)}</span>` : ''}
+            </span>
+            <span class="t-say">${esc(t.text)}</span>
+          </button>
+        </li>
+      `;
+    }).join('');
+
+    ol.querySelectorAll('li[data-id] button').forEach(btn => {
+      btn.onclick = () => selectTurn(btn.parentElement.dataset.id);
+    });
+
+    renderTurnInspector();
+    updateContextLabels();
+    requestAnimationFrame(drawTreeSvg);
+  }
+
+  function selectTurn(tid, shouldScroll = false) {
+    state.selectedTurnId = tid;
+    $('tree-rows').querySelectorAll('li[data-id]').forEach(li => {
+      const btn = li.firstElementChild;
+      const on = li.dataset.id === tid;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && shouldScroll) {
+        li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        btn.classList.remove('flash');
+        void btn.offsetWidth;
+        btn.classList.add('flash');
+      }
+    });
+    renderTurnInspector();
+    updateContextLabels();
+    drawTreeSvg();
+  }
+
+  function findLinkedAnswer(s, target) {
+    if (!s || !target) return '';
+    if (target.startsWith('U')) {
+      return (s.turns || []).find(t => t.id === target)?.text || '';
+    }
+    const aid = target.split('.')[0];
+    const ans = (s.answers || []).find(a => a.id === aid);
+    if (!ans) return '';
+    if (target.includes('.')) {
+      return (ans.segments || []).find(g => g.id === target)?.text || '';
+    }
+    return (ans.segments || []).map(g => g.text).join('\n\n');
+  }
+
+  function renderTurnInspector() {
+    const s = state.activeSession;
+    const t = s?.turns?.find(x => x.id === state.selectedTurnId);
+    const box = $('turn-inspector');
+    if (!t) { box.hidden = true; return; }
+    box.hidden = false;
+    const relTag = t.relation === '교정'
+      ? '<span class="pill pill-bad">교정</span>'
+      : `<span class="pill">${esc(t.relation || '이어감')}</span>`;
+    $('ti-title').innerHTML = `<span class="mono">${esc(t.id)}</span> ${relTag} <span style="font-size:11.5px;color:var(--muted);font-weight:500;">${esc(t.topic || '')}</span>`;
+    $('btn-coach-turn').textContent = `${t.id} 집중 분석`;
+    $('ti-user-text').textContent = t.text;
+
+    const linked = findLinkedAnswer(s, t.target);
+    if (linked) {
+      $('ti-linked-wrap').hidden = false;
+      $('ti-linked-label').textContent = `${t.target}에서 이어짐`;
+      $('ti-linked-text').textContent = linked;
+    } else {
+      $('ti-linked-wrap').hidden = true;
+    }
+
+    const errs = (s.tool_errors || []).filter(e => e.after_turn === t.id);
+    $('ti-errors-wrap').innerHTML = errs.map(e =>
+      `<div class="err-chip"><b class="mono">${esc(e.tool)}</b> ${e.target ? `<span class="mono">(${esc(e.target)})</span>` : ''}: ${esc(e.snippet)}</div>`
+    ).join('');
+  }
+
+  function drawTreeSvg() {
+    const s = state.activeSession;
+    const wrap = $('tree-wrap');
+    const svg = wrap.querySelector('svg');
+    if (!s || !(s.turns || []).length) { svg.replaceChildren(); return; }
+    const turns = s.turns;
+    const widest = Math.max(0, ...turns.map(t => t.column || 0));
+    const step = Math.min(22, 110 / Math.max(1, widest));
+    const gutter = Math.round(widest * step + 28);
+    wrap.style.setProperty('--gutter', gutter + 'px');
+
+    const byId = Object.fromEntries(turns.map(t => [t.id, t]));
+    const at = {};
+    for (const t of turns) {
+      const li = $('tree-rows').querySelector(`li[data-id="${t.id}"]`);
+      if (!li) return;
+      at[t.id] = { x: 14 + (t.column || 0) * step, y: li.offsetTop + 22 };
+    }
+    const pathSet = new Set();
+    for (let id = state.selectedTurnId; id && !pathSet.has(id); id = byId[id]?.parent) {
+      pathSet.add(id);
+    }
+
+    svg.setAttribute('width', gutter);
+    svg.setAttribute('height', wrap.offsetHeight);
+    svg.replaceChildren();
+    const ns = 'http://www.w3.org/2000/svg';
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      svg.append(el);
+    };
+
+    for (const t of turns) {
+      if (!t.parent || !at[t.parent] || !at[t.id]) continue;
+      const a = at[t.parent], b = at[t.id];
+      const bend = Math.min(36, Math.max(8, b.y - a.y));
+      const on = pathSet.has(t.id);
+      const d = a.x === b.x
+        ? `M${a.x} ${a.y}V${b.y}`
+        : `M${a.x} ${a.y}C${a.x} ${a.y + bend * 0.7} ${b.x} ${a.y + bend * 0.3} ${b.x} ${a.y + bend}V${b.y}`;
+      add('path', {
+        d, fill: 'none',
+        'stroke-width': on ? 2.6 : 1.8,
+        'stroke-dasharray': t.confidence === '규칙' ? '4 3' : 'none',
+        style: `stroke: var(${on ? '--accent' : '--line-strong'})`,
+      });
+    }
+    for (const t of turns) {
+      const col = pathSet.has(t.id) ? '--accent' : t.relation === '교정' ? '--bad' : '--muted';
+      add('circle', {
+        cx: at[t.id].x, cy: at[t.id].y, r: 6.5, 'stroke-width': 2,
+        style: `stroke: var(${col}); fill: var(${col})`,
+      });
+    }
+  }
+  new ResizeObserver(drawTreeSvg).observe($('tree-rows'));
+
+  function updateContextLabels() {
+    const s = state.activeSession;
+    if (!s) return;
+    const turnPart = state.selectedTurnId ? ` · ${state.selectedTurnId} 선택` : '';
+    $('chat-ctx-pill').textContent = `${s.id} (${s.agent})${turnPart}`;
+    $('composer-ctx-text').textContent = `분석 문맥: ${s.id} — ${(s.title || '').slice(0, 36)}${turnPart}`;
+    $('btn-clear-turn').hidden = !state.selectedTurnId;
+  }
+
+  // Safe Markdown Renderer with clickable Turn/Answer refs & Copy Code button
+  function renderMarkdown(raw) {
+    const src = String(raw || '');
+    const blocks = [];
+    // Protect fenced code blocks
+    const replaced = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+      const idx = blocks.length;
+      blocks.push({ lang, code });
+      return `@@CODEBLOCK_${idx}@@`;
+    });
+
+    const inline = txt => {
+      let s = esc(txt);
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      // Link U1..U99 and A1 / A1.1 references to left tree!
+      s = s.replace(/\b(U\d+|A\d+(?:\.\d+)?)\b/g, m => `<button type="button" class="turn-ref" data-ref="${m}">${m}</button>`);
+      return s;
+    };
+
+    const lines = replaced.split(/\r?\n/);
+    let html = '', inUl = false, inOl = false;
+    const closeLists = () => {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (inOl) { html += '</ol>'; inOl = false; }
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+      if (cbMatch) {
+        closeLists();
+        const b = blocks[+cbMatch[1]];
+        html += `<pre><button type="button" class="copy-code-btn" data-copy-idx="${cbMatch[1]}">복사</button><code>${esc(b.code)}</code></pre>`;
+        continue;
+      }
+      if (!trimmed) { closeLists(); continue; }
+      if (/^###\s+/.test(trimmed)) { closeLists(); html += `<h3>${inline(trimmed.replace(/^###\s+/, ''))}</h3>`; continue; }
+      if (/^##\s+/.test(trimmed)) { closeLists(); html += `<h2>${inline(trimmed.replace(/^##\s+/, ''))}</h2>`; continue; }
+      if (/^#\s+/.test(trimmed)) { closeLists(); html += `<h1>${inline(trimmed.replace(/^#\s+/, ''))}</h1>`; continue; }
+      if (/^>\s*/.test(trimmed)) { closeLists(); html += `<blockquote>${inline(trimmed.replace(/^>\s*/, ''))}</blockquote>`; continue; }
+      if (/^[-*]\s+/.test(trimmed)) {
+        if (inOl) { html += '</ol>'; inOl = false; }
+        if (!inUl) { html += '<ul>'; inUl = true; }
+        html += `<li>${inline(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
+        continue;
+      }
+      if (/^\d+\.\s+/.test(trimmed)) {
+        if (inUl) { html += '</ul>'; inUl = false; }
+        if (!inOl) { html += '<ol>'; inOl = true; }
+        html += `<li>${inline(trimmed.replace(/^\d+\.\s+/, ''))}</li>`;
+        continue;
+      }
+      closeLists();
+      html += `<p>${inline(trimmed)}</p>`;
+    }
+    closeLists();
+    return { html, blocks };
+  }
+
+  function wireMarkdownInteractions(container, blocks) {
+    container.querySelectorAll('.turn-ref').forEach(btn => {
+      btn.onclick = () => {
+        const ref = btn.dataset.ref;
+        if (!state.activeSession) return;
+        let targetTurn = ref;
+        if (ref.startsWith('A')) {
+          const num = parseInt(ref.slice(1).split('.')[0], 10);
+          const asked = (state.activeSession.turns || []).filter(t => (t.after || 0) < num);
+          targetTurn = asked.length ? asked[asked.length - 1].id : state.activeSession.turns?.[0]?.id;
+        }
+        if (targetTurn && (state.activeSession.turns || []).some(t => t.id === targetTurn)) {
+          selectTurn(targetTurn, true);
+        }
+      };
+    });
+    container.querySelectorAll('.copy-code-btn').forEach(btn => {
+      btn.onclick = async () => {
+        const b = blocks[+btn.dataset.copyIdx];
+        if (!b) return;
+        await navigator.clipboard.writeText(b.code).catch(() => {});
+        btn.textContent = '복사됨';
+        setTimeout(() => { btn.textContent = '복사'; }, 1400);
+      };
+    });
+  }
+
+  function triggerDownload(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // Streaming Chat Execution
+  async function sendChat(text) {
+    const msg = String(text || '').trim();
+    if (!msg || state.streaming) return;
+    if (!state.health?.has_server_key && !state.apiKey) {
+      $('key-popover').hidden = false;
+      $('api-key-input').focus();
+      toast('먼저 OpenAI API 키를 입력해 주세요.');
+      return;
+    }
+
+    const wc = $('welcome-card');
+    if (wc) wc.hidden = true;
+
+    const feed = $('chat-feed');
+    const ctxText = state.activeSession
+      ? `${state.activeSession.id}${state.selectedTurnId ? ' · ' + state.selectedTurnId : ''}`
+      : '전체 세션';
+
+    // Append User Bubble
+    const uWrap = document.createElement('div');
+    uWrap.className = 'msg msg-user';
+    uWrap.innerHTML = `<div class="msg-ctx-tag mono">${esc(ctxText)}</div><div class="bubble">${esc(msg)}</div>`;
+    feed.append(uWrap);
+
+    // Append Agent Card with Live Trace
+    const aWrap = document.createElement('div');
+    aWrap.className = 'msg msg-agent';
+    aWrap.innerHTML = `
+      <div class="agent-card">
+        <details class="trace-box" open>
+          <summary class="trace-summary">
+            <span class="trace-summary-left">
+              <span class="spinner" data-role="spin"></span>
+              <span data-role="trace-title">create_deep_agent() 조사 준비 중...</span>
+            </span>
+            <span class="mono" style="font-size:11px;color:var(--muted);" data-role="trace-meta">gpt-5.4-mini</span>
+          </summary>
+          <div class="trace-body">
+            <div data-role="todo-sec" hidden>
+              <div class="trace-sec-title">조사 계획 (write_todos)</div>
+              <ul class="todo-list" data-role="todo-list"></ul>
+            </div>
+            <div data-role="tool-sec" hidden>
+              <div class="trace-sec-title">도구 호출 트레이스</div>
+              <div class="tool-list" data-role="tool-list"></div>
+            </div>
+            <div data-role="val-sec" hidden></div>
+          </div>
+        </details>
+        <div class="md" data-role="md"><p style="color:var(--muted);">에이전트가 대화 트리를 조사하고 있습니다...</p></div>
+        <div class="artifacts-bar" data-role="artifacts" hidden></div>
+      </div>
+    `;
+    feed.append(aWrap);
+    feed.scrollTop = feed.scrollHeight;
+
+    const elSpin = aWrap.querySelector('[data-role="spin"]');
+    const elTraceTitle = aWrap.querySelector('[data-role="trace-title"]');
+    const elTraceMeta = aWrap.querySelector('[data-role="trace-meta"]');
+    const elTodoSec = aWrap.querySelector('[data-role="todo-sec"]');
+    const elTodoList = aWrap.querySelector('[data-role="todo-list"]');
+    const elToolSec = aWrap.querySelector('[data-role="tool-sec"]');
+    const elToolList = aWrap.querySelector('[data-role="tool-list"]');
+    const elValSec = aWrap.querySelector('[data-role="val-sec"]');
+    const elMd = aWrap.querySelector('[data-role="md"]');
+    const elArt = aWrap.querySelector('[data-role="artifacts"]');
+
+    state.streaming = true;
+    state.abortCtrl = new AbortController();
+    $('btn-send').disabled = true;
+    $('btn-stop').hidden = false;
+
+    const toolDomMap = {};
+    const toolStartTs = {};
+    const streamStartedAt = performance.now();
+    let toolCount = 0;
+    let answerText = '';
+    let hadError = false;
+
+    const summarizeToolOutput = (name, out) => {
+      if (!out) return '';
+      if (typeof out === 'string') return out.slice(0, 140);
+      if (out.error) return `오류: ${out.error}`;
+      if (name === 'get_tree') {
+        const tc = (out.turns || []).length;
+        return `턴 ${tc}개 · 도구 에러 ${out.tool_error_count ?? 0}건 조회`;
+      }
+      if (name === 'inspect_turn') {
+        return `턴 ${(out.turns || []).length}개 · 답변 ${(out.answers || []).length}개 · 에러 ${(out.tool_errors || []).length}건 확인${out.can_expand ? ' (확장 가능)' : ''}`;
+      }
+      if (name === 'find_patterns') {
+        return `전체 ${out.denominator ?? 0}개 중 ${out.matched_count ?? 0}개 사례 매칭`;
+      }
+      if (name === 'compare_cases') {
+        const c0 = (out.comparisons || [])[0];
+        return `성공 대조군 ${(c0?.controls || []).length}건 비교`;
+      }
+      if (name === 'validate_coaching') {
+        return out.passed
+          ? `검증 통과 (근거 ${(out.verified_ids || []).length}건 확인)`
+          : `보완 필요: ${(out.issues || []).join(', ').slice(0, 120)}`;
+      }
+      return JSON.stringify(out).slice(0, 140);
+    };
+
+    const handleEvent = (evName, payload) => {
+      if (evName === 'meta') {
+        elTraceMeta.textContent = `${payload.model || 'gpt-5.4-mini'} · ${payload.engine || 'create_deep_agent'}`;
+      } else if (evName === 'todo') {
+        const items = payload.todos || payload.items || [];
+        if (items.length) {
+          elTodoSec.hidden = false;
+          elTodoList.innerHTML = items.map(it => {
+            const st = it.status || 'pending';
+            const ico = st === 'completed' ? '✓' : st === 'in_progress' ? '●' : '○';
+            const col = st === 'completed' ? 'var(--ok)' : st === 'in_progress' ? 'var(--accent)' : 'var(--muted)';
+            return `<li class="todo-item ${st === 'completed' ? 'done' : ''}"><span class="todo-icon mono" style="color:${col}">${ico}</span><span>${esc(it.content || it.task || '')}</span></li>`;
+          }).join('');
+        }
+      } else if (evName === 'tool_start') {
+        toolCount++;
+        const cid = payload.run_id || payload.call_id || `${payload.name}-${toolCount}`;
+        toolStartTs[cid] = performance.now();
+        elToolSec.hidden = false;
+        elTraceTitle.textContent = `도구 실행 중: ${payload.name} (${toolCount}회 호출)`;
+        const item = document.createElement('div');
+        item.className = 'tool-item';
+        const argsStr = JSON.stringify(payload.input || payload.args || {});
+        item.innerHTML = `
+          <div class="tool-item-top">
+            <span class="tool-name mono">${esc(payload.name)}</span>
+            <span class="mono" style="font-size:11px;color:var(--muted);" data-role="dur">실행 중...</span>
+          </div>
+          <div class="tool-args mono">${esc(argsStr.length > 180 ? argsStr.slice(0, 179) + '…' : argsStr)}</div>
+          <div class="tool-res" data-role="res" hidden></div>
+        `;
+        elToolList.append(item);
+        toolDomMap[cid] = item;
+      } else if (evName === 'tool_end') {
+        const cid = payload.run_id || payload.call_id;
+        const item = (cid && toolDomMap[cid]) || elToolList.lastElementChild;
+        if (item) {
+          const dur = item.querySelector('[data-role="dur"]');
+          const ms = payload.duration_ms != null ? payload.duration_ms : (cid && toolStartTs[cid] ? Math.round(performance.now() - toolStartTs[cid]) : null);
+          if (dur) dur.textContent = ms != null ? `${ms}ms` : '완료';
+          const res = item.querySelector('[data-role="res"]');
+          const summary = payload.summary || summarizeToolOutput(payload.name, payload.output);
+          if (res && summary) {
+            res.textContent = summary;
+            res.hidden = false;
+          }
+        }
+      } else if (evName === 'validation') {
+        elValSec.hidden = false;
+        const ok = Boolean(payload.passed);
+        const ids = (payload.verified_ids || payload.evidence_ids || []).join(', ');
+        const issues = (payload.issues || []).join(' / ');
+        elValSec.innerHTML = ok
+          ? `<div class="val-banner pass"><b>자체 검증 통과</b><span>${ids ? `확인된 근거 ID: ${esc(ids)}` : '근거 및 형식 확인 완료'}</span></div>`
+          : `<div class="val-banner fail"><b>자체 검증 보완 요청</b><span>${esc(issues || '근거 보완 후 재작성 중')}</span></div>`;
+      } else if (evName === 'delta') {
+        answerText += (payload.text || '');
+        const { html, blocks } = renderMarkdown(answerText);
+        elMd.innerHTML = html;
+        wireMarkdownInteractions(elMd, blocks);
+      } else if (evName === 'artifacts') {
+        const rawFiles = payload.files || [];
+        const entries = Array.isArray(rawFiles)
+          ? rawFiles.map(f => [f.path || 'artifact.txt', f.content || '']).filter(([, v]) => String(v).trim())
+          : Object.entries(rawFiles).filter(([, v]) => String(v || '').trim());
+        if (entries.length) {
+          elArt.hidden = false;
+          elArt.innerHTML = `<span class="artifacts-label">생성된 산출물</span>` + entries.map(([name], i) => `
+            <button class="btn sm soft mono" type="button" data-art-dl="${i}">${esc(name.replace(/^\//, ''))} 다운로드</button>
+            <button class="btn sm mono" type="button" data-art-cp="${i}">복사</button>
+          `).join('');
+          elArt.querySelectorAll('[data-art-dl]').forEach(b => {
+            b.onclick = () => { const [n, c] = entries[+b.dataset.artDl]; triggerDownload(n.split('/').pop(), c); };
+          });
+          elArt.querySelectorAll('[data-art-cp]').forEach(b => {
+            b.onclick = async () => {
+              const [, c] = entries[+b.dataset.artCp];
+              await navigator.clipboard.writeText(c).catch(() => {});
+              toast('산출물을 클립보드에 복사했습니다.');
+            };
+          });
+        }
+      } else if (evName === 'done') {
+        elSpin.hidden = true;
+        const elapsed = payload.elapsed_ms ?? Math.round(performance.now() - streamStartedAt);
+        const sec = `${(elapsed / 1000).toFixed(1)}s`;
+        const tc = payload.tool_calls ?? toolCount;
+        if (payload.ok === false || hadError) {
+          elTraceTitle.textContent = `중단/미완료 · 도구 ${tc}회 호출 · ${sec}`;
+        } else {
+          elTraceTitle.textContent = `조사 완료 · 도구 ${tc}회 호출 · ${sec}`;
+        }
+      } else if (evName === 'error') {
+        hadError = true;
+        elSpin.hidden = true;
+        if (answerText.trim()) {
+          elValSec.hidden = false;
+          elValSec.innerHTML = `<div class="val-banner fail"><b>${payload.code === 'validation_required' ? '검증 주의' : '실행 중단'}</b><span>${esc(payload.message)}</span></div>`;
+        } else {
+          elTraceTitle.textContent = '실행 오류';
+          elMd.innerHTML = `<p style="color:var(--bad);font-weight:600;">${esc(payload.message || '요청 처리 중 오류가 발생했습니다.')}</p>`;
+        }
+      }
+      feed.scrollTop = feed.scrollHeight;
+    };
+
+    try {
+      const resp = await fetch('/api/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: state.abortCtrl.signal,
+        body: JSON.stringify({
+          message: msg,
+          history: state.chatHistory.slice(-8),
+          session_id: state.activeSessionId,
+          turn_id: state.selectedTurnId,
+          pasted_session: state.importedSessions[0] || null,
+          pasted_sessions: state.importedSessions.length ? state.importedSessions : null,
+          api_key: state.apiKey || null,
+        }),
+      });
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => ({}));
+        throw new Error(errBody.detail || `HTTP ${resp.status}`);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split('\n\n');
+        buf = parts.pop() || '';
+        for (const chunk of parts) {
+          let ev = 'message', dataLines = [];
+          for (const line of chunk.split('\n')) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (!dataLines.length) continue;
+          try {
+            handleEvent(ev, JSON.parse(dataLines.join('\n')));
+          } catch { /* ignore heartbeat or non-json */ }
+        }
+      }
+      if (answerText.trim()) {
+        state.chatHistory.push({ role: 'user', content: msg }, { role: 'assistant', content: answerText });
+      }
+    } catch (err) {
+      elSpin.hidden = true;
+      if (err.name === 'AbortError') {
+        elTraceTitle.textContent = '사용자가 중단했습니다';
+      } else {
+        elTraceTitle.textContent = '연결 오류';
+        elMd.innerHTML = `<p style="color:var(--bad);font-weight:600;">${esc(err.message)}</p>`;
+      }
+    } finally {
+      state.streaming = false;
+      state.abortCtrl = null;
+      $('btn-send').disabled = false;
+      $('btn-stop').hidden = true;
+    }
+  }
+
+  // Event bindings
+  $('agent-seg').onclick = e => {
+    const b = e.target.closest('button[data-agent]');
+    if (!b) return;
+    state.agentFilter = b.dataset.agent;
+    $('agent-seg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+    renderSessionSelect();
+    loadSession($('session-select').value);
+  };
+  $('session-select').onchange = e => loadSession(e.target.value);
+  $('btn-clear-turn').onclick = () => selectTurn(null);
+
+  $('btn-coach-session').onclick = () => {
+    if (!state.activeSession) return;
+    sendChat(`현재 선택한 세션(${state.activeSession.id})의 대화 트리를 조사해서, 내 프롬프트 습관과 개선점, Before→After 리라이트, 개인 규칙을 코칭해줘.`);
+  };
+  $('btn-coach-turn').onclick = () => {
+    if (!state.activeSession || !state.selectedTurnId) return;
+    sendChat(`세션 ${state.activeSession.id}의 ${state.selectedTurnId} 턴 전후 문맥과 도구 결과를 확인해서, 왜 이런 흐름이 나왔는지 진단하고 ${state.selectedTurnId} 요청을 Before→After로 리라이트해줘.`);
+  };
+
+  $('starter-list').querySelectorAll('.starter-btn').forEach(b => {
+    b.onclick = () => sendChat(b.dataset.prompt);
+  });
+
+  const chatInput = $('chat-input');
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(130, chatInput.scrollHeight) + 'px';
+  });
+  chatInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      const v = chatInput.value;
+      chatInput.value = '';
+      chatInput.style.height = 'auto';
+      sendChat(v);
+    }
+  });
+  $('btn-send').onclick = () => {
+    const v = chatInput.value;
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    sendChat(v);
+  };
+  $('btn-stop').onclick = () => state.abortCtrl?.abort();
+  $('btn-reset-chat').onclick = () => {
+    if (state.streaming) state.abortCtrl?.abort();
+    state.chatHistory = [];
+    const wc = $('welcome-card');
+    $('chat-feed').replaceChildren(wc);
+    wc.hidden = false;
+    toast('코치 대화를 초기화했습니다.');
+  };
+
+  // Import / Paste Own Conversation Modal (multi-format + file drag-and-drop)
+  const SAMPLE_PASTED = `나의 말:
+FastAPI로 간단한 할 일 관리 API 만들어줘
+
+ChatGPT의 말:
+기본 FastAPI 앱과 메모리 저장소 기반 GET/POST /todos 엔드포인트를 작성했습니다.
+
+나의 말:
+아니 수정이랑 삭제도 있어야지 그리고 완료 체크 기능 빠졌어 다시 고쳐줘
+
+ChatGPT의 말:
+PUT /todos/{id}, DELETE /todos/{id}와 done 필드를 추가했습니다.
+
+나의 말:
+근데 서버 껐다 켜면 다 날아가잖아 SQLite로 바꿔줘 아 그리고 검증 테스트도 붙여줘
+
+ChatGPT의 말:
+sqlite3 기반으로 영구 저장되도록 변경하고 pytest 테스트 4건을 추가했습니다.
+
+나의 말:
+좋아 테스트 다 통과했네 이제 README만 간단히 적어줘
+
+ChatGPT의 말:
+실행 방법과 API 명세를 포함한 README.md를 작성했습니다.`;
+
+  async function readPickedFile(file) {
+    if (!file) return;
+    if (file.size > 3.5 * 1024 * 1024) {
+      toast('파일이 3.5MB를 초과합니다. 일부 대화를 복사해 붙여넣거나 더 작은 파일을 올려주세요.');
+      return;
+    }
+    state.pendingFilename = file.name;
+    const text = await file.text();
+    $('paste-text').value = text;
+    if (!$('paste-title').value.trim()) {
+      $('paste-title').value = file.name.replace(/\.[^.]+$/, '');
+    }
+    $('dropzone-title').textContent = `선택된 파일: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    toast(`${file.name} 파일을 불러왔습니다. "트리 생성하고 코칭 시작"을 눌러주세요.`);
+  }
+
+  const dz = $('paste-dropzone');
+  const fi = $('paste-file-input');
+  dz.onclick = () => fi.click();
+  dz.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi.click(); } };
+  fi.onchange = () => { if (fi.files?.[0]) readPickedFile(fi.files[0]); };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('dragover'); };
+  dz.ondragleave = () => dz.classList.remove('dragover');
+  dz.ondrop = e => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer?.files?.[0]) readPickedFile(e.dataTransfer.files[0]);
+  };
+
+  $('btn-paste-open').onclick = () => { $('paste-modal').hidden = false; $('paste-text').focus(); };
+  $('btn-paste-close').onclick = $('btn-paste-cancel').onclick = () => { $('paste-modal').hidden = true; };
+  $('paste-modal').onclick = e => { if (e.target === $('paste-modal')) $('paste-modal').hidden = true; };
+  $('btn-paste-sample').onclick = () => {
+    state.pendingFilename = '';
+    $('dropzone-title').textContent = '여기를 클릭하거나 대화 파일을 드래그하세요 (.json · .jsonl · .md · .txt)';
+    $('paste-title').value = 'ChatGPT · FastAPI TODO API 구현 대화';
+    $('paste-text').value = SAMPLE_PASTED;
+  };
+  $('btn-paste-clear').onclick = () => {
+    state.pendingFilename = '';
+    fi.value = '';
+    $('paste-title').value = '';
+    $('paste-text').value = '';
+    $('dropzone-title').textContent = '여기를 클릭하거나 대화 파일을 드래그하세요 (.json · .jsonl · .md · .txt)';
+  };
+  $('btn-paste-submit').onclick = async () => {
+    const raw = $('paste-text').value.trim();
+    if (!raw) { toast('대화 파일을 올리거나 내용을 붙여넣어 주세요.'); return; }
+    const btn = $('btn-paste-submit');
+    btn.disabled = true; btn.textContent = '대화 분석 · 트리 변환 중...';
+    try {
+      const r = await fetch('/api/pasted/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          raw_text: raw,
+          filename: state.pendingFilename || '',
+          title: $('paste-title').value.trim(),
+        }),
+      });
+      if (!r.ok) {
+        const eb = await r.json().catch(() => ({}));
+        throw new Error(eb.detail || `HTTP ${r.status}`);
+      }
+      const parsed = await r.json();
+      const incoming = (Array.isArray(parsed.sessions) ? parsed.sessions : [parsed.session || parsed]).map(s => ({ ...s }));
+      const fmt = parsed.detected_format || 'chat_text';
+      // Assign non-colliding import-XX IDs so new imports don't overwrite earlier imported chats
+      let nextNum = state.importedSessions.reduce((mx, x) => {
+        const m = String(x.id || '').match(/^import-(\d+)$/);
+        return m ? Math.max(mx, +m[1]) : mx;
+      }, 0);
+      for (const s of incoming) {
+        nextNum += 1;
+        s.id = `import-${String(nextNum).padStart(2, '0')}`;
+      }
+      state.importedSessions = [...incoming, ...state.importedSessions].slice(0, 12);
+
+      state.agentFilter = 'ALL';
+      $('agent-seg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.agent === 'ALL'));
+      state.activeSessionId = incoming[0].id;
+      renderSessionSelect();
+      await loadSession(incoming[0].id);
+      $('paste-modal').hidden = true;
+      toast(`${incoming.length}개 대화(${fmt})를 트리로 변환했습니다!`);
+    } catch (err) {
+      toast('변환 실패: ' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '트리 생성하고 코칭 시작';
+    }
+  };
+
+  // Bootstrap
+  async function init() {
+    try {
+      const [hRes, sRes] = await Promise.all([fetch('/api/health'), fetch('/api/sessions')]);
+      state.health = hRes.ok ? await hRes.json() : { has_server_key: false };
+      if (state.health.model) $('pill-model').textContent = state.health.model;
+      if (Array.isArray(state.health.tools)) $('pill-tools').textContent = `${state.health.tools.length} Tools + Todo`;
+      updateKeyUi();
+
+      state.sessions = sRes.ok ? await sRes.json() : [];
+      renderSessionSelect();
+      if (state.sessions.length) {
+        await loadSession(state.sessions[0].id);
+      }
+    } catch (err) {
+      toast('초기 로드 실패: ' + err.message);
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

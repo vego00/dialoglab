@@ -1,0 +1,8 @@
+deepagents==0.7.58
+langchain-openai==1.8.11
+fastapi==0.170.1
+uvicorn==0.58.0
+langchain==1.7.1
+langsmith==0.18.3
+pydantic==2.14.4
+httpx==0.29.0
