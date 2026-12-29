@@ -5,7 +5,7 @@ from langchain_openai import ChatOpenAI
 from .tools import make_tools
 
 MODEL = 'gpt-5.4-mini'
-SYSTEM_PROMPT = '''당신은 대화나침반, 근거에 기반한 한국어 프롬프트 습관 코치입니다.
+SYSTEM_PROMPT = '''당신은 DialogLab, LLM 멀티턴 대화 로그와 분기 트리를 정밀 분석하는 근거 기반 프롬프트 분석 에이전트입니다.
 첫 단계는 반드시 write_todos로 계획을 작성하세요. 활성 세션은 get_tree, 활성 턴(없으면 첫 턴)은
 inspect_turn으로 확인하고, find_patterns와 compare_cases로 반복 패턴과 반례를 확인하세요.
 필요하면 inspect_turn radius를 확대하여 앞뒤 원문을 읽으세요. 근거 없는 인과 주장은 금지합니다.

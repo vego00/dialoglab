@@ -7,7 +7,7 @@ from collections import deque
 from pathlib import Path
 from threading import Lock
 
-logger = logging.getLogger('daehwa_nachimban')
+logger = logging.getLogger('dialoglab')
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -25,7 +25,7 @@ except ImportError:
     from agent_core.tools import TOOL_NAMES
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title='대화나침반')
+app = FastAPI(title='DialogLab')
 BUDGET_SECONDS = 160
 RECURSION_LIMIT = 80
 RATE_LIMIT = 20
@@ -62,12 +62,12 @@ async def invalid_request(request, exc):
 @app.get('/')
 def index():
     path = ROOT / 'static' / 'index.html'
-    return FileResponse(path) if path.exists() else {'app': '대화나침반', 'status': 'frontend_pending'}
+    return FileResponse(path) if path.exists() else {'app': 'DialogLab', 'status': 'frontend_pending'}
 
 
 @app.get('/api/health')
 def health():
-    return dict(ok=True, app='대화나침반', model=MODEL, engine='create_deep_agent', tools=TOOL_NAMES,
+    return dict(ok=True, app='DialogLab', model=MODEL, engine='create_deep_agent', tools=TOOL_NAMES,
                 has_server_key=bool(os.getenv('OPENAI_API_KEY')), session_count=len(sessions()))
 
 
