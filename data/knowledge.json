@@ -1,0 +1,129 @@
+{
+  "topics": {
+    "scattered_requirements": "조건이나 요구를 여러 턴에 나눠 추가함",
+    "repeated_correction": "같은 문제를 반복해서 고침",
+    "ambiguous_request": "지시가 모호하거나 서로 모순됨, 대상이나 용어가 불분명함",
+    "missing_done_criteria": "무엇이 되면 완료인지 적지 않음",
+    "missing_context": "지시의 이유나 배경을 적지 않음",
+    "format_mismatch": "원하는 형식이나 스타일이 전달되지 않음",
+    "long_context": "입력이 길어 중요한 내용이 묻힘",
+    "irrelevant_context": "과제와 무관한 정보가 섞임",
+    "bare_recheck": "근거 없이 다시 확인하라고만 요청함",
+    "tool_error": "사용자가 에러를 말하면서 에러 내용은 주지 않음",
+    "constraint_drift": "수정을 거듭하며 처음 조건이 빠짐"
+  },
+  "cards": [
+    {
+      "id": "K1", "kind": "principle", "topics": ["scattered_requirements"], "strength": "강함",
+      "principle": "조건은 여러 턴에 나누지 말고 한 번에 모아 준다.",
+      "finding": "같은 조건을 여러 턴에 나눠 주면 성능이 평균 39% 떨어졌고, 한 번에 모아 주면 원래의 95.1% 수준이었다.",
+      "limits": "사용자를 시뮬레이션한 실험이며 실제 대화 로그가 아니다.",
+      "source_title": "LLMs Get Lost In Multi-Turn Conversation (Laban 외, 2025)",
+      "source_url": "https://arxiv.org/abs/2505.06120", "checked_at": "2026-12-29", "counter_ids": ["K11", "K12"]
+    },
+    {
+      "id": "K2", "kind": "principle", "topics": ["repeated_correction"], "strength": "중간",
+      "principle": "같은 문제를 두 번 고쳐도 안 되면, 배운 점을 담아 새 대화로 시작한다.",
+      "finding": "세 번째 수정은 실패한 시도가 쌓인 대화에 말을 더할 뿐이라, 새 대화에서 배운 점을 담아 다시 요청하는 편이 거의 항상 낫다고 권한다.",
+      "limits": "코딩 도구를 기준으로 한 제조사 권고다.",
+      "source_title": "Best practices for Claude Code (Anthropic)",
+      "source_url": "https://code.claude.com/docs/en/best-practices", "checked_at": "2026-12-29", "counter_ids": ["K11", "K14"]
+    },
+    {
+      "id": "K3", "kind": "principle", "topics": ["ambiguous_request"], "strength": "중간",
+      "principle": "서로 모순되거나 모호한 지시를 없앤다.",
+      "finding": "모순되거나 모호한 지시는 다른 모델보다 GPT-5에 더 해로울 수 있다. 모순을 맞추는 데 추론을 쓰기 때문이다.",
+      "limits": "GPT-5를 기준으로 한 제조사 권고다.",
+      "source_title": "GPT-5 prompting guide (OpenAI)",
+      "source_url": "https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide", "checked_at": "2026-12-29", "counter_ids": ["K12"]
+    },
+    {
+      "id": "K4", "kind": "principle", "topics": ["missing_done_criteria"], "strength": "중간",
+      "principle": "무엇이 되면 완료인지 먼저 적는다.",
+      "finding": "완료 기준을 처음에 적는 편이 여러 번 고치는 것보다 효율적이라고 권한다.",
+      "limits": "제조사 권고이며 수치는 제시하지 않는다.",
+      "source_title": "Give Claude context: CLAUDE.md and better prompts (Anthropic)",
+      "source_url": "https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts", "checked_at": "2026-12-29", "counter_ids": ["K12"]
+    },
+    {
+      "id": "K5", "kind": "principle", "topics": ["missing_context"], "strength": "중간",
+      "principle": "지시의 이유와 맥락을 함께 적는다.",
+      "finding": "지시가 왜 중요한지 설명하면 모델이 목표를 더 잘 이해하고 더 맞는 답을 줄 수 있다고 권한다.",
+      "limits": "제조사 권고이며 수치는 제시하지 않는다.",
+      "source_title": "Claude prompting best practices (Anthropic)",
+      "source_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices", "checked_at": "2026-12-29", "counter_ids": ["K13"]
+    },
+    {
+      "id": "K6", "kind": "principle", "topics": ["format_mismatch"], "strength": "중간",
+      "principle": "원하는 형식은 예시로 보여준다.",
+      "finding": "예시는 출력의 형식, 어조, 구조를 잡는 가장 믿을 만한 방법 중 하나라고 권한다.",
+      "limits": "제조사 권고이며 수치는 제시하지 않는다.",
+      "source_title": "Claude prompting best practices (Anthropic)",
+      "source_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices", "checked_at": "2026-12-29", "counter_ids": ["K13"]
+    },
+    {
+      "id": "K7", "kind": "principle", "topics": ["long_context"], "strength": "중간",
+      "principle": "긴 입력에서는 중요한 내용을 처음이나 끝에 둔다.",
+      "finding": "필요한 정보가 입력의 처음이나 끝에 있을 때 성능이 가장 높은 경우가 많았고, 중간에 있으면 크게 떨어졌다.",
+      "limits": "2023년 모델로 문서 질의응답과 검색 과제만 실험했다.",
+      "source_title": "Lost in the Middle (Liu 외, 2023)",
+      "source_url": "https://arxiv.org/abs/2307.03172", "checked_at": "2026-12-29", "counter_ids": ["K13"]
+    },
+    {
+      "id": "K8", "kind": "principle", "topics": ["irrelevant_context"], "strength": "중간",
+      "principle": "과제와 무관한 정보는 뺀다.",
+      "finding": "문제에 무관한 정보를 넣자 성능이 크게 떨어졌다. 무관한 정보는 무시하라고 적으면 일부 완화됐다.",
+      "limits": "2023년 모델로 초등 수학 문제만 실험했다.",
+      "source_title": "Large Language Models Can Be Easily Distracted by Irrelevant Context (Shi 외, 2023)",
+      "source_url": "https://arxiv.org/abs/2302.00093", "checked_at": "2026-12-29", "counter_ids": ["K13"]
+    },
+    {
+      "id": "K9", "kind": "principle", "topics": ["bare_recheck", "tool_error"], "strength": "약함",
+      "principle": "다시 확인하라고만 하지 말고 에러나 테스트 결과를 함께 준다.",
+      "finding": "외부 피드백 없이 스스로 고치게 하면 추론 답을 잘 바로잡지 못했고, 오히려 나빠지기도 했다.",
+      "limits": "2023년 모델의 추론 과제 실험이다. 도구 에러를 직접 다룬 연구는 아니다.",
+      "source_title": "Large Language Models Cannot Self-Correct Reasoning Yet (Huang 외, 2023)",
+      "source_url": "https://arxiv.org/abs/2310.01798", "checked_at": "2026-12-29", "counter_ids": ["K14"]
+    },
+    {
+      "id": "K10", "kind": "principle", "topics": ["constraint_drift"], "strength": "약함",
+      "principle": "수정을 거듭할 때는 유지할 조건을 다시 적는다.",
+      "finding": "개선을 거듭 요구하자 처음 조건을 지키는 정도가 떨어졌다. 조건을 정확히 다시 말하면서도 어기는 경우가 많았다.",
+      "limits": "연구 아이디어를 다듬는 과제다. 조건을 다시 확인시키는 효과는 일부 모델에서만 나타났다.",
+      "source_title": "Constraint Adherence in Multi-Turn LLM Ideation (Kruthof, 2026)",
+      "source_url": "https://arxiv.org/abs/2604.28031", "checked_at": "2026-12-29", "counter_ids": ["K11", "K14"]
+    },
+    {
+      "id": "K11", "kind": "counter", "topics": [], "strength": "중간",
+      "principle": "첫 답이 조금 어긋난 정도면 틀린 점만 짧게 말해도 된다.",
+      "finding": "요청 전체를 다시 쓸 필요 없이 무엇이 틀렸는지만 말하면 나머지는 유지된다고 안내한다.",
+      "limits": "Claude를 기준으로 한 제조사 안내다.",
+      "source_title": "Give Claude context: CLAUDE.md and better prompts (Anthropic)",
+      "source_url": "https://support.claude.com/en/articles/14553240-give-claude-context-claude-md-and-better-prompts", "checked_at": "2026-12-29", "counter_ids": []
+    },
+    {
+      "id": "K12", "kind": "counter", "topics": [], "strength": "중간",
+      "principle": "요구사항을 전부 적는다고 항상 나아지지는 않는다.",
+      "finding": "모델이 따를 수 있는 지시에는 한계가 있고 요구사항끼리 부딪칠 수 있어, 모두 적는 것이 일관되게 도움이 되지는 않았다.",
+      "limits": "LLM 앱에 넣는 프롬프트를 다룬 연구이며 일상 대화가 아니다.",
+      "source_title": "What Prompts Don't Say (Yang 외, 2025)",
+      "source_url": "https://arxiv.org/abs/2505.13360", "checked_at": "2026-12-29", "counter_ids": []
+    },
+    {
+      "id": "K13", "kind": "counter", "topics": [], "strength": "중간",
+      "principle": "어떤 프롬프트 기법이 도움이 될지는 미리 알기 어렵다.",
+      "finding": "답변에 제약을 주는 것 같은 기법이 어떤 경우에는 성능을 높이고 다른 경우에는 낮췄다.",
+      "limits": "벤치마크 문제로 한 실험이며 멀티턴 대화는 다루지 않는다.",
+      "source_title": "Prompting Science Report 1 (Meincke 외, 2025)",
+      "source_url": "https://arxiv.org/abs/2503.04818", "checked_at": "2026-12-29", "counter_ids": []
+    },
+    {
+      "id": "K14", "kind": "counter", "topics": [], "strength": "중간",
+      "principle": "수정 턴이 곧 실패는 아니다. 의도를 다듬는 정상적인 과정일 수 있다.",
+      "finding": "실제 글쓰기 대화를 분석하니, 사용자는 결과를 그대로 받기보다 의도를 고치고 내용을 더하며 함께 다듬었다.",
+      "limits": "글쓰기 대화를 관찰한 연구이며 효과를 비교한 실험은 아니다.",
+      "source_title": "Prototypical Human-AI Collaboration Behaviors (Mysore 외, 2025)",
+      "source_url": "https://arxiv.org/abs/2505.16023", "checked_at": "2026-12-29", "counter_ids": []
+    }
+  ]
+}

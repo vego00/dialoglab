@@ -17,10 +17,14 @@ from langsmith import tracing_context
 
 try:
     from .agent_core.agent import MODEL, build_agent
+    from .agent_core.knowledge import load_knowledge
+    from .agent_core.share import ShareUnavailable, fetch_share, share_id
     from .agent_core.store import LEAK, load_sessions, normalize_pasted, parse_chat, parse_import
     from .agent_core.tools import TOOL_NAMES
 except ImportError:
     from agent_core.agent import MODEL, build_agent
+    from agent_core.knowledge import load_knowledge
+    from agent_core.share import ShareUnavailable, fetch_share, share_id
     from agent_core.store import LEAK, load_sessions, normalize_pasted, parse_chat, parse_import
     from agent_core.tools import TOOL_NAMES
 
@@ -30,6 +34,7 @@ BUDGET_SECONDS = 160
 RECURSION_LIMIT = 80
 RATE_LIMIT = 20
 _requests = {}
+_share_requests = {}
 _rate_lock = Lock()
 
 
@@ -41,6 +46,10 @@ class ParseRequest(BaseModel):
     raw_text: str = Field(min_length=1, max_length=2_000_000)
     filename: str = Field(default='', max_length=200)
     title: str = Field(default='', max_length=200)
+
+
+class ShareRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=500)
 
 
 class ChatRequest(BaseModel):
@@ -71,6 +80,11 @@ def health():
                 has_server_key=bool(os.getenv('OPENAI_API_KEY')), session_count=len(sessions()))
 
 
+@app.get('/api/knowledge')
+def knowledge():
+    return {'cards': load_knowledge()['cards']}
+
+
 @app.get('/api/sessions')
 def session_list():
     return [{**{k: s.get(k) for k in ('id', 'agent', 'model', 'workspace', 'title', 'source', 'started_at', 'metrics')},
@@ -97,18 +111,40 @@ def pasted_parse(body: ParseRequest):
     return {**first, 'detected_format': parsed['detected_format'], 'session': first, 'sessions': parsed['sessions']}
 
 
-def allow_request(ip: str) -> bool:
+@app.post('/api/share/import')
+def share_import(body: ShareRequest, request: Request):
+    try:
+        share_id(body.url)
+    except ValueError as err:
+        raise HTTPException(422, str(err))
+    if not allow_request(client_ip(request), _share_requests):
+        raise HTTPException(429, '공유 링크는 한 시간에 20번까지 불러올 수 있습니다.', headers={'Retry-After': '3600'})
+    try:
+        session = fetch_share(body.url)
+    except ShareUnavailable as err:
+        raise HTTPException(502, str(err))
+    return {'detected_format': 'chatgpt_share', 'session': session, 'sessions': [session]}
+
+
+def client_ip(request: Request) -> str:
+    # Vercel overwrites this header. Outside Vercel trust the direct peer only.
+    ip = request.headers.get('x-vercel-forwarded-for', '').split(',')[0].strip() if os.getenv('VERCEL') else ''
+    return ip or (request.client.host if request.client else 'unknown')
+
+
+def allow_request(ip: str, requests: dict | None = None) -> bool:
+    requests = _requests if requests is None else requests
     now = time.monotonic()
     with _rate_lock:
-        for key in list(_requests):
-            queue = _requests[key]
+        for key in list(requests):
+            queue = requests[key]
             while queue and queue[0] <= now - 3600:
                 queue.popleft()
             if not queue:
-                del _requests[key]
-        if ip not in _requests and len(_requests) >= 10_000:
+                del requests[key]
+        if ip not in requests and len(requests) >= 10_000:
             return False
-        queue = _requests.setdefault(ip, deque())
+        queue = requests.setdefault(ip, deque())
         if len(queue) >= RATE_LIMIT:
             return False
         queue.append(now)
@@ -167,10 +203,7 @@ async def chat_stream(body: ChatRequest, request: Request):
     if active_id and active_id not in store:
         raise HTTPException(404, 'Session not found')
     if effective_key and not byok:
-        # Vercel overwrites this header. Outside Vercel trust the direct peer only.
-        ip = request.headers.get('x-vercel-forwarded-for', '').split(',')[0].strip() if os.getenv('VERCEL') else ''
-        ip = ip or (request.client.host if request.client else 'unknown')
-        if not allow_request(ip):
+        if not allow_request(client_ip(request)):
             raise HTTPException(429, '서버 키 사용은 IP당 시간당 20회로 제한됩니다.', headers={'Retry-After': '3600'})
 
     async def generate():
