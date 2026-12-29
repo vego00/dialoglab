@@ -139,7 +139,10 @@ def make_tools(sessions: dict):
                 metrics=s.get('metrics', {}), turn_ids=[t['id'] for t in s.get('turns', [])[:5]],
                 counter_example='높은 harness 점수 사례의 실제 턴을 inspect_turn으로 확인하세요.') for s in controls[:3]],
                 caveat='점수와 어휘 유사성은 인과 증거가 아니며 통제 사례가 없을 수 있습니다.'))
-        return {'comparisons': results}
+        if any(r.get('controls') for r in results):
+            return {'comparisons': results}
+        return {'comparisons': results, 'note': '점수가 있는 대조 대화가 없습니다. 성공 사례와 비교했다고 쓰지 마세요. '
+                                                '다른 대화가 있으면 find_patterns와 inspect_turn으로 직접 비교하세요.'}
 
     topic_guide = '\n'.join(f'- {name}: {label}' for name, label in load_knowledge()['topics'].items())
 

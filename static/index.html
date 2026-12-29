@@ -29,7 +29,6 @@
     --bad-soft: #fef2f2;
     --claude: #d97706;
     --codex: #059669;
-    --agy: #2563eb;
     --chatgpt: #10a37f;
     --gemini: #4285f4;
     --pasted: #7c3aed;
@@ -82,15 +81,20 @@
     min-height: 56px; background: var(--surface); border-bottom: 1px solid var(--line);
     padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand { min-width: 0; margin-left: -4px; font-size: inherit; }
+  .brand button {
+    display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 1px 8px 1px 4px;
+    border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; transition: background .12s;
+  }
+  .brand button:hover { background: var(--surface-2); }
   .brand-mark {
     width: 30px; height: 30px; border-radius: 8px;
     background: var(--accent-fill); color: #fff;
     display: grid; place-items: center; flex-shrink: 0;
   }
   .brand-text { min-width: 0; }
-  .brand-text h1 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
-  .brand-text span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-text b { display: block; font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .brand-text span { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .engine-badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; position: relative; }
 
@@ -134,7 +138,9 @@
     flex: 0 0 248px; min-width: 0; min-height: 0; display: flex; flex-direction: column;
     background: var(--surface); border-right: 1px solid var(--line);
   }
-  .sidebar-filter { padding: 12px 12px 8px; flex-shrink: 0; }
+  .sidebar-import { padding: 12px 12px 8px; flex-shrink: 0; background: var(--surface); }
+  .sidebar-import .btn { width: 100%; height: 38px; font-size: 13px; }
+  .sidebar-filter { padding: 4px 12px 8px; flex-shrink: 0; }
   .session-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
   .session-list ul { list-style: none; }
   .session-list h2 { padding: 12px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -149,7 +155,7 @@
   .session-item[aria-current="true"] .session-item-title { font-weight: 700; }
   .session-item-meta { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
   .session-item[aria-current="true"] .session-item-meta { color: var(--ink-2); }
-  .session-empty { padding: 12px 8px; font-size: 12.5px; color: var(--muted); }
+  .session-empty { padding: 2px 8px 6px; font-size: 12.5px; color: var(--muted); word-break: keep-all; }
 
   /* Split Workspace */
   .workspace {
@@ -227,7 +233,7 @@
   .seg button.active { background: var(--surface); color: var(--ink); }
 
   .metrics-strip {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     background: var(--surface); border-bottom: 1px solid var(--line); flex-shrink: 0;
   }
   .m-cell { padding: 9px 10px; border-left: 1px solid var(--line); min-width: 0; }
@@ -240,36 +246,74 @@
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     flex-shrink: 0; font-size: 12px; color: var(--ink-2);
   }
-  .session-subbar-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .session-subbar-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; margin-right: auto; }
 
   .tree-scroll {
     flex: 1 1 auto; overflow-y: auto; padding: 10px 12px; min-height: 160px;
   }
+  .start {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 24px 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center;
+  }
+  .start h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; word-break: keep-all; }
+  .start p { max-width: 340px; margin: 8px 0 20px; font-size: 13.5px; color: var(--ink-2); word-break: keep-all; }
+  .start .drop-note { margin: 18px 0 0; font-size: 12.5px; color: var(--muted); }
+  @media (pointer: coarse) { .start .drop-note { display: none; } }
+  .start .btn { height: 44px; padding: 0 20px; font-size: 14px; }
+  .start .btn.quiet { margin-top: 6px; border-color: transparent; background: transparent; color: var(--ink-2); font-size: 13px; }
+  .start .btn.quiet:hover:not(:disabled) { background: var(--surface-3); }
   .tree-wrap { position: relative; }
   .tree-wrap svg { position: absolute; left: 0; top: 0; pointer-events: none; }
   .tree-wrap ol { list-style: none; }
-  .t-row {
-    display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 7px;
-    background: transparent; cursor: pointer;
-    padding: 7px 10px 7px calc(var(--gutter, 42px) + 6px); min-height: 46px;
-    transition: background .1s, border-color .1s;
+  /* The exchange as a chat: requests on the right, answers on the left, branch rail on the far left */
+  .tree-wrap li { display: flex; flex-direction: column; gap: 4px; padding: 0 2px 11px var(--gutter, 70px); }
+  .say { min-width: 0; }
+  .say.me { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; }
+  .say.ai { align-self: flex-start; max-width: 94%; }
+  .say.ai.open { width: 94%; }
+  .say-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
+  .say.me .say-meta { flex: 1 1 0; min-width: 92px; padding-top: 6px; justify-content: flex-end; text-align: right; }
+  .narrow .say.me { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .narrow .say.me .say-meta { flex: none; padding-top: 0; }
+  .say-meta b { color: var(--ink); font-weight: 700; }
+  .say-meta .rel-cor { color: var(--bad); font-weight: 700; }
+  .say-meta .rel-branch { color: var(--accent); font-weight: 700; }
+  [data-theme="dark"] .say-meta .rel-branch { color: var(--accent-hover); }
+  .say-meta .ref {
+    padding: 1px 5px; margin: -1px 0; border: 0; border-radius: 4px; background: transparent; color: inherit;
+    font-size: 11px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
   }
-  .t-row:hover { background: var(--surface); border-color: var(--line); }
-  .t-row[aria-selected="true"] { background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.35); }
-  .t-row.flash { animation: flashRow 1.4s ease; }
-  @keyframes flashRow {
-    0% { background: rgba(37, 99, 235, 0.32); }
-    100% { background: var(--accent-soft); }
+  .say-meta .ref:hover { background: var(--surface-3); color: var(--ink); }
+  .bubble-me, .bubble-ai { max-width: 100%; min-width: 0; border: 1px solid var(--line-strong); font-size: 13.5px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; word-break: keep-all; }
+  .bubble-me {
+    max-width: 76%; padding: 4px 12px; border-radius: 12px 12px 3px 12px; text-align: left; cursor: pointer;
+    background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.35); transition: border-color .1s;
   }
-  .t-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 11.5px; color: var(--muted); }
-  .t-meta b { color: var(--ink); font-weight: 700; }
-  .t-meta .rel-cor { color: var(--bad); font-weight: 700; }
-  .t-meta .rel-branch { color: var(--accent); font-weight: 700; }
-  .t-say {
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-    overflow: hidden; overflow-wrap: anywhere; word-break: keep-all;
-    color: var(--ink); font-size: 13px; margin-top: 2px;
-  }
+  .narrow .bubble-me { max-width: 92%; }
+  .bubble-me .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; }
+  .bubble-me .clip.open { display: block; }
+  .bubble-me:hover { border-color: var(--accent); }
+  .bubble-me[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .bubble-ai { padding: 9px 13px; border-radius: 12px 12px 12px 3px; background: var(--surface); border-color: var(--line); }
+  .more { padding: 0 4px; margin: 0 -4px; border: 0; border-radius: 5px; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .more:hover { background: var(--surface-3); color: var(--ink); }
+  /* An answer is one line until it is opened */
+  .ans-line, .ans-only { max-width: 100%; border: 1px solid var(--line); border-radius: 10px 10px 10px 3px; background: var(--surface); font-size: 12.5px; line-height: 1.5; color: var(--ink); padding: 2px 10px; }
+  .ans-line { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; transition: border-color .1s; }
+  .ans-line:hover { border-color: var(--line-strong); }
+  .ans-line .who, .ans-only .who { flex-shrink: 0; font-size: 11.5px; color: var(--ink-2); }
+  .ans-line .gist { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ans-line .count { flex-shrink: 0; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+  .ans-line .chev { flex-shrink: 0; width: 7px; height: 7px; margin: 0 2px 3px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .ans-line[aria-expanded="true"] .chev { margin-bottom: -3px; transform: rotate(-135deg); }
+  .ans-only .who { margin-right: 8px; }
+  .ans-full { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 5px 0 6px; }
+  .ans-full .say-meta { margin-bottom: 2px; }
+  .say-none { font-size: 12px; color: var(--ink-2); }
+  .btn.plain { border-color: transparent; background: transparent; color: var(--ink-2); }
+  .quiet { color: var(--ink-2); font-size: 0.88em; }
+  .flash { animation: flashBubble 1.6s ease; }
+  @keyframes flashBubble { 0%, 45% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 
   /* Turn Inspector (bottom of left pane) */
   .inspector-resizer {
@@ -293,7 +337,7 @@
   .inspector-resizer.dragging::after { width: 48px; background: var(--accent); }
 
   .turn-inspector {
-    flex-shrink: 0; height: var(--inspector-height, 42%); min-height: 0;
+    flex-shrink: 0; height: var(--inspector-height, 32%); min-height: 0;
     display: flex; flex-direction: column; background: var(--surface);
   }
   .ti-head {
@@ -309,20 +353,22 @@
   .ti-text { font-size: 14.5px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; word-break: keep-all; }
   .ti-text.plain { white-space: pre-wrap; }
   #ti-user-text { padding: 9px 12px; border-radius: 8px; background: var(--surface-2); }
-  #ti-linked-wrap, #ti-errors-wrap, .ti-answer-item { margin-top: 18px; }
-  .ti-body .ti-answer { font-size: 14.5px; line-height: 1.7; }
-  .ti-body .ti-answer p { margin: 9px 0; }
-  .ti-body .ti-answer > :first-child { margin-top: 0; }
-  .ti-body .ti-answer .ti-h { margin-top: 16px; font-weight: 700; }
-  .ti-body .ti-answer li { margin: 5px 0; }
-  .ti-body .ti-answer code { font-size: 13px; color: var(--ink); }
-  .ti-body .ti-answer pre { white-space: pre-wrap; }
-  .ti-body .ti-answer a { color: var(--accent); text-decoration: underline; }
+  #ti-errors-wrap, .ti-answer-item { margin-top: 18px; }
+  .ti-body .answer { font-size: 14.5px; line-height: 1.7; }
+  .answer .part + .part { margin-top: 12px; }
+  .answer.md p { margin: 8px 0; }
+  .answer.md .part > :first-child { margin-top: 0; }
+  .answer.md .part > :last-child { margin-bottom: 0; }
+  .answer.md .ti-h { margin-top: 14px; font-weight: 700; }
+  .answer.md li { margin: 4px 0; padding: 0; display: list-item; }
+  .answer.md code { font-size: 12.5px; color: var(--ink); }
+  .answer.md a { color: var(--accent); text-decoration: underline; }
+  [data-theme="dark"] .answer.md a { color: var(--accent-hover); }
   .ti-table { overflow-x: auto; margin: 10px 0; }
   .ti-table table { border-collapse: collapse; font-size: 13px; line-height: 1.55; }
   .ti-table th, .ti-table td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 84px; }
   .ti-table th { background: var(--surface-2); font-weight: 700; }
-  .ti-cut { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .ti-cut, .answer.md .ti-cut { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
   .err-chip {
     margin-top: 6px; padding: 8px 10px; border-radius: 6px;
     background: var(--bad-soft); border: 1px solid rgba(220, 38, 38, 0.25);
@@ -537,7 +583,17 @@
     background: var(--bg); padding: 14px; text-align: center; cursor: pointer;
     transition: border-color .15s, background .15s;
   }
-  .dropzone:hover, .dropzone.dragover {
+  .drop-hint {
+    position: fixed; inset: 0; z-index: 80; padding: 16px; pointer-events: none;
+    background: rgba(15, 23, 42, 0.55); display: grid;
+  }
+  .drop-hint div {
+    display: grid; place-content: center; gap: 6px; text-align: center; padding: 20px;
+    border: 2px dashed var(--accent); border-radius: 14px; background: var(--surface); opacity: 0.95;
+  }
+  .drop-hint b { font-size: 20px; letter-spacing: -0.02em; word-break: keep-all; }
+  .drop-hint span { font-size: 13px; color: var(--ink-2); }
+  .dropzone:hover {
     border-color: var(--accent); background: var(--accent-soft);
   }
   .dropzone-title { font-size: 13px; font-weight: 700; color: var(--ink); }
@@ -569,19 +625,28 @@
     font-size: 12.5px; line-height: 1.5; resize: vertical;
   }
   .toast {
-    position: fixed; bottom: 20px; right: 20px; z-index: 90;
+    position: fixed; bottom: 20px; right: 20px; z-index: 90; pointer-events: none;
     background: var(--ink); color: var(--surface);
     padding: 9px 14px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg); max-width: min(440px, calc(100vw - 40px)); overflow-wrap: anywhere;
   }
 
   @media (max-width: 960px) {
     .app-body { flex-direction: column; height: auto; overflow: visible; }
-    .sidebar { flex: none; max-height: 240px; border-right: 0; border-bottom: 1px solid var(--line); }
+    /* The page itself scrolls here, so the top bar and the import button stay in reach */
+    html { scroll-padding-top: 130px; }
+    body { height: auto; min-height: 100%; }
+    .topbar { flex-wrap: nowrap; height: 56px; }
+    .sidebar { display: contents; }
+    .sidebar-import { position: sticky; top: 56px; z-index: 20; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+    .sidebar-import .btn { height: 44px; }
+    .sidebar-filter { padding-top: 10px; background: var(--surface); }
+    .session-list { flex: none; max-height: 190px; background: var(--surface); border-bottom: 1px solid var(--line); }
     .workspace { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
     .split-resizer { display: none; }
     .left-pane { border-right: 0; border-bottom: 1px solid var(--line); }
-    .tree-scroll { max-height: 360px; }
+    .tree-scroll { max-height: 66vh; }
+    .start { padding: 48px 20px; }
     .inspector-resizer { display: none; }
     .turn-inspector { height: auto; max-height: 70vh; border-top: 1px solid var(--line-strong); }
     .ti-head { padding-top: 10px; }
@@ -591,10 +656,8 @@
     .loop-steps { grid-template-columns: 1fr; }
   }
   @media (max-width: 560px) {
-    .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .m-cell { border-left: 0; border-top: 1px solid var(--line); }
-    .m-cell:nth-child(-n+2) { border-top: 0; }
-    .m-cell:nth-child(even) { border-left: 1px solid var(--line); }
+    .m-cell { padding: 8px 7px; }
+    .tree-scroll { padding: 10px 8px; }
     .brand-text span { display: none; }
   }
 </style>
@@ -602,17 +665,17 @@
 <body>
 
 <header class="topbar">
-  <div class="brand">
-    <div class="brand-mark" aria-hidden="true">
+  <h1 class="brand"><button id="btn-home" type="button" aria-label="DialogLab, 처음 화면으로" title="처음 화면으로">
+    <span class="brand-mark" aria-hidden="true">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.2 7.2l7.6 3.6M8.2 16.8l7.6-3.6"/>
       </svg>
-    </div>
-    <div class="brand-text">
-      <h1>DialogLab</h1>
+    </span>
+    <span class="brand-text">
+      <b>DialogLab</b>
       <span>LLM 대화 분석 · 프롬프트 실험 에이전트</span>
-    </div>
-  </div>
+    </span>
+  </button></h1>
 
   <div class="engine-badges">
     <span class="pill pill-accent mono" id="pill-engine">create_deep_agent()</span>
@@ -621,7 +684,6 @@
   </div>
 
   <div class="top-actions">
-    <button class="btn soft" id="btn-paste-open" type="button">내 대화 불러오기</button>
     <button class="btn" id="btn-key-toggle" type="button">
       <span class="dot" id="key-dot" style="background:var(--warn)"></span>
       <span id="key-label">API 키</span>
@@ -645,13 +707,9 @@
 
 <div class="app-body">
 <nav class="sidebar" aria-label="대화 목록">
-  <div class="sidebar-filter">
-    <div class="seg" id="agent-seg" role="group" aria-label="에이전트 필터">
-      <button class="active" data-agent="ALL" type="button">전체</button>
-      <button data-agent="Claude" type="button">Claude</button>
-      <button data-agent="Codex" type="button">Codex</button>
-      <button data-agent="Antigravity" type="button">AGY</button>
-    </div>
+  <div class="sidebar-import"><button class="btn primary" id="btn-paste-open" type="button">내 대화 불러오기</button></div>
+  <div class="sidebar-filter" id="sidebar-filter" hidden>
+    <div class="seg" id="agent-seg" role="group" aria-label="에이전트 필터"></div>
   </div>
   <div class="session-list" id="session-list"></div>
 </nav>
@@ -659,19 +717,29 @@
 <main class="workspace" id="workspace">
   <!-- LEFT PANE: INTERACTIVE CONVERSATION TREE -->
   <section class="left-pane" aria-label="대화 트리 및 세션 지표">
-    <div class="metrics-strip" id="metrics-strip">
-      <div class="m-cell"><div class="m-label">하네스 점수</div><div class="m-val mono" id="m-harness">-</div></div>
-      <div class="m-cell"><div class="m-label">만족도</div><div class="m-val mono" id="m-sat">-</div></div>
-      <div class="m-cell"><div class="m-label">도구 성공률</div><div class="m-val mono" id="m-tool">-</div></div>
-      <div class="m-cell"><div class="m-label">교정 턴</div><div class="m-val mono" id="m-cor">-</div></div>
+    <div class="metrics-strip" id="metrics-strip" hidden>
+      <div class="m-cell"><div class="m-label">요청 수</div><div class="m-val mono" id="m-turns"></div></div>
+      <div class="m-cell"><div class="m-label" id="m-cor-label"></div><div class="m-val mono" id="m-cor"></div></div>
+      <div class="m-cell"><div class="m-label" id="m-rate-label"></div><div class="m-val mono" id="m-rate"></div></div>
+      <div class="m-cell" id="m-branch-cell" title="다른 이야기로 갈라진 요청의 수"><div class="m-label">옆길로 샌 횟수</div><div class="m-val mono" id="m-branch"></div></div>
     </div>
 
-    <div class="session-subbar">
+    <div class="session-subbar" id="session-subbar" hidden>
       <div class="session-subbar-left" id="session-badges"></div>
+      <button class="btn sm plain" id="btn-all-answers" type="button" aria-label="답변 모두 펼치기">모두 펼치기</button>
+      <button class="btn sm" id="btn-try-own" type="button" hidden>내 대화로 해보기</button>
       <button class="btn sm primary" id="btn-coach-session" type="button">이 대화 전체 분석</button>
     </div>
 
-    <div class="tree-scroll" id="tree-scroll">
+    <div class="start" id="start">
+      <h2>분석할 대화를 불러오세요</h2>
+      <p>대화의 흐름을 트리로 펼치고, 요청이 어디서 엇갈렸는지 찾아 고쳐 쓰는 법을 알려 줍니다.</p>
+      <button class="btn primary" id="btn-start-import" type="button">내 대화 불러오기</button>
+      <button class="btn quiet" id="btn-start-example" type="button" hidden>예시 대화 보기</button>
+      <p class="drop-note">대화 파일을 이 창에 끌어다 놓아도 됩니다.</p>
+    </div>
+
+    <div class="tree-scroll" id="tree-scroll" hidden>
       <div class="tree-wrap" id="tree-wrap">
         <svg aria-hidden="true"></svg>
         <ol id="tree-rows"></ol>
@@ -686,7 +754,7 @@
       aria-label="선택한 턴 패널 높이 조절"
       aria-valuemin="0"
       aria-valuemax="100"
-      aria-valuenow="42"
+      aria-valuenow="32"
       tabindex="0"
       title="드래그하여 높이 조절 (더블클릭: 기본 높이)"
       hidden
@@ -701,12 +769,7 @@
           <div class="ti-label">내 요청</div>
           <div class="ti-text plain" id="ti-user-text"></div>
         </div>
-        <div id="ti-linked-wrap" hidden>
-          <div class="ti-label" id="ti-linked-label">이어받은 답변</div>
-          <div class="ti-text ti-answer" id="ti-linked-text"></div>
-          <p class="ti-cut" id="ti-linked-cut" hidden>답변이 여기까지만 저장되어 있습니다.</p>
-        </div>
-        <div id="ti-answers" hidden></div>
+        <div id="ti-answers"></div>
         <div id="ti-errors-wrap" hidden></div>
       </div>
     </div>
@@ -730,7 +793,7 @@
     <div class="chat-head">
       <div class="chat-head-left">
         <span class="chat-head-title">DialogLab 분석 에이전트</span>
-        <span class="pill" id="chat-ctx-pill">세션 로딩 중...</span>
+        <span class="pill" id="chat-ctx-pill">선택한 대화 없음</span>
       </div>
       <button class="btn sm" id="btn-reset-chat" type="button">대화 초기화</button>
     </div>
@@ -738,7 +801,7 @@
     <div class="chat-feed" id="chat-feed">
       <div class="welcome-card" id="welcome-card">
         <h2>LLM 대화 트리를 정밀 분석하고 프롬프트 개선안을 도출합니다</h2>
-        <p>단순 요약 챗봇이 아니라, <b>create_deep_agent()</b>가 스스로 조사 계획을 세우고 6개 커스텀 툴로 원문 턴·성공 대조군·도구 에러를 교차 검증한 뒤 재현 가능한 개선안을 만듭니다.</p>
+        <p>단순 요약 챗봇이 아니라, <b>create_deep_agent()</b>가 스스로 조사 계획을 세우고 6개 커스텀 툴로 원문 턴과 도구 에러를 교차 검증한 뒤 재현 가능한 개선안을 만듭니다.</p>
         <div class="loop-steps">
           <div class="loop-step">
             <div class="st-num">STEP 1 · PLAN</div>
@@ -761,8 +824,8 @@
             <span>이 대화에서 왜 수정·분기가 생겼는지 원문 조사하고 코칭해줘</span>
             <span class="mono" style="font-size:11px;">→</span>
           </button>
-          <button class="starter-btn" type="button" data-prompt="전체 세션 중 교정이 많았던 대화와 하네스 점수가 높았던 성공 대조군을 비교해서, 내 반복 습관 2가지와 다음 대화에 바로 쓸 AGENTS.md 규칙을 작성해줘.">
-            <span>성공 대화와 비교해 내 반복 습관과 개인 AGENTS.md 규칙 만들어줘</span>
+          <button class="starter-btn" id="starter-compare" type="button" hidden data-prompt="불러온 대화 전체를 비교해서, 두 개 이상의 대화에서 반복되는 내 습관과 다음 대화에 바로 쓸 규칙을 알려줘. 한 대화에서만 보인 것은 반복이라고 하지 말고, 반복이 없으면 없다고 말해줘.">
+            <span>불러온 대화들을 비교해 반복되는 내 습관과 개인 규칙 찾아줘</span>
             <span class="mono" style="font-size:11px;">→</span>
           </button>
           <button class="starter-btn" type="button" data-prompt="현재 선택한 턴의 내 요청이 왜 애매했거나 아쉬웠는지 전후 문맥을 확인하고, 원래 의도를 보존한 Before→After 프롬프트 리라이트를 자체 검증까지 거쳐 제시해줘.">
@@ -775,7 +838,7 @@
 
     <div class="composer-wrap">
       <div class="composer-ctx">
-        <span id="composer-ctx-text">문맥: 로딩 중</span>
+        <span id="composer-ctx-text">먼저 대화를 불러오거나 예시 대화를 열어 주세요.</span>
         <button class="btn sm" id="btn-clear-turn" type="button" hidden>선택 턴 해제</button>
       </div>
       <div class="composer-row">
@@ -842,7 +905,8 @@
   </div>
 </div>
 
-<div class="toast" id="toast" hidden></div>
+<div class="drop-hint" id="drop-hint" hidden><div><b>여기에 놓으면 대화를 불러옵니다</b><span>.json · .jsonl · .md · .txt 파일, 또는 대화 폴더</span></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 (function () {
@@ -851,7 +915,6 @@
   const AGENT_COLOR = {
     Claude: 'var(--claude)',
     Codex: 'var(--codex)',
-    Antigravity: 'var(--agy)',
     ChatGPT: 'var(--chatgpt)',
     Gemini: 'var(--gemini)',
     Imported: 'var(--pasted)',
@@ -883,13 +946,6 @@
     el.hidden = false;
     clearTimeout(toast._t);
     toast._t = setTimeout(() => { el.hidden = true; }, Math.max(2600, msg.length * 70));
-  }
-
-  function scoreColor(v) {
-    if (v >= 82) return 'var(--ok)';
-    if (v >= 68) return 'var(--accent)';
-    if (v >= 55) return 'var(--warn)';
-    return 'var(--bad)';
   }
 
   // Theme
@@ -997,7 +1053,7 @@
   })();
 
   // Turn Inspector Resize (height inside the left pane)
-  const DEFAULT_INSPECTOR_PCT = 42;
+  const DEFAULT_INSPECTOR_PCT = 32;
   let inspectorPct = DEFAULT_INSPECTOR_PCT;
   try {
     const saved = parseFloat(localStorage.getItem('dn_inspector_height_pct'));
@@ -1118,12 +1174,23 @@
     return [...imported, ...state.sessions];
   }
 
+  // Closes the open conversation. An answer being written keeps going, because the chat does not depend on it.
+  function goHome() {
+    state.activeSessionId = state.activeSession = state.selectedTurnId = null;
+    markActiveSession();
+    $('start').hidden = false;
+    ['metrics-strip', 'session-subbar', 'tree-scroll', 'inspector-resizer', 'turn-inspector'].forEach(id => { $(id).hidden = true; });
+    updateContextLabels();
+    window.scrollTo(0, 0);
+    $('btn-start-import').focus({ preventScroll: true });
+  }
+  function focusSelectedTurn() {
+    turnBubble(state.selectedTurnId)?.focus({ preventScroll: true });
+  }
+
   function sessionItemHtml(s) {
-    const agent = s.agent === 'Antigravity' ? 'AGY' : s.agent;
-    const score = s.metrics?.harness_score;
     const title = s.title || s.id;
-    const meta = [agent, `${s.turn_count || s.metrics?.human_turns || 0}턴`, `교정 ${s.metrics?.correction_turns ?? 0}`];
-    if (score != null) meta.push(`${Math.round(score)}점`);
+    const meta = [...(s.isImported ? [s.agent] : []), `${s.turn_count || 0}턴`, `교정 ${s.isImported ? '추정 ' : ''}${s.metrics?.correction_turns ?? 0}`];
     return `
       <li>
         <button type="button" class="session-item" data-id="${esc(s.id)}" title="${esc(title)}">
@@ -1133,16 +1200,23 @@
       </li>`;
   }
 
+  // The example is not the person's own, so it never counts towards the filter
+  function renderAgentFilter() {
+    const agents = [...new Set(state.importedSessions.map(s => s.agent || 'Imported'))];
+    state.agentFilter = 'ALL';
+    $('sidebar-filter').hidden = agents.length < 2;
+    $('agent-seg').innerHTML = ['ALL', ...agents].map(a =>
+      `<button class="${a === 'ALL' ? 'active' : ''}" data-agent="${esc(a)}" type="button">${a === 'ALL' ? '전체' : esc(a)}</button>`).join('');
+  }
+
   function renderSessionList() {
-    const all = allSessionSummaries();
-    const shown = state.agentFilter === 'ALL' ? all : all.filter(s => s.agent === state.agentFilter);
-    const groups = [
-      ['불러온 대화', shown.filter(s => s.isImported)],
-      ['로그 대화', shown.filter(s => !s.isImported)],
-    ].filter(([, items]) => items.length);
-    $('session-list').innerHTML = groups.length
-      ? groups.map(([label, items]) => `<h2>${label}</h2><ul>${items.map(sessionItemHtml).join('')}</ul>`).join('')
-      : `<p class="session-empty">${all.length ? '이 에이전트로 나눈 대화가 없습니다.' : "대화가 없습니다. 위의 '내 대화 불러오기'로 추가하세요."}</p>`;
+    const shown = allSessionSummaries().filter(s => state.agentFilter === 'ALL' || s.agent === state.agentFilter);
+    const imported = shown.filter(s => s.isImported);
+    const examples = state.agentFilter === 'ALL' ? state.sessions : [];
+    const group = (label, items) => `<h2>${label}</h2><ul>${items.map(sessionItemHtml).join('')}</ul>`;
+    $('session-list').innerHTML =
+      (imported.length ? group('불러온 대화', imported) : '<h2>불러온 대화</h2><p class="session-empty">아직 없습니다.</p>')
+      + (examples.length ? group('예시', examples) : '');
     markActiveSession();
   }
 
@@ -1180,105 +1254,224 @@
     }
     state.activeSession = sess;
     const corTurn = (sess.turns || []).find(t => t.relation === '교정');
-    state.selectedTurnId = corTurn ? corTurn.id : (sess.turns?.[0]?.id || null);
+    state.selectedTurnId = sess.open_at || corTurn?.id || sess.turns?.[0]?.id || null;
     renderSessionView();
   }
 
   function renderSessionView() {
     const s = state.activeSession;
     if (!s) return;
+    $('start').hidden = true;
+    $('metrics-strip').hidden = $('session-subbar').hidden = $('tree-scroll').hidden = false;
     const m = s.metrics || {};
-    if (m.harness_score != null) {
-      $('m-harness').textContent = m.harness_score.toFixed(1);
-      $('m-harness').style.color = scoreColor(m.harness_score);
-    } else {
-      $('m-harness').textContent = '추정 없음';
-      $('m-harness').style.color = 'var(--muted)';
-    }
-    $('m-sat').textContent = m.satisfaction_score != null ? m.satisfaction_score.toFixed(1) : '-';
-    $('m-tool').textContent = m.tool_success_rate != null ? `${m.tool_success_rate.toFixed(1)}%` : '-';
-    $('m-cor').textContent = `${m.correction_turns ?? 0}건`;
-    $('m-cor').style.color = (m.correction_turns || 0) > 0 ? 'var(--bad)' : 'var(--ok)';
-
-    const srcPill = s.source === 'observer'
-      ? '<span class="pill pill-accent">AI 분기 판정</span>'
-      : (s.source === 'pasted' || s.source === 'imported')
-        ? '<span class="pill pill-accent">불러온 내 대화</span>'
-        : '<span class="pill">로그 자동 트리</span>';
+    const turns = s.turns || [];
+    const corrections = m.correction_turns || 0;
+    $('m-turns').textContent = turns.length;
+    $('m-cor').textContent = corrections;
+    $('m-cor').style.color = corrections ? 'var(--bad)' : '';
+    $('m-rate').textContent = `${Math.round(100 * corrections / Math.max(1, turns.length))}%`;
+    const isExample = s.source === 'example';
+    $('btn-try-own').hidden = !isExample;
+    // Imported conversations are read in order: corrections come from a word rule and branches are not detected
+    const guess = isExample ? '' : ' (추정)';
+    $('m-cor-label').textContent = '교정 횟수' + guess;
+    $('m-rate-label').textContent = '교정 비율' + guess;
+    [$('m-cor'), $('m-rate')].forEach(el => { el.parentElement.title = guess && '"아니", "다시" 같은 말로 센 값이라 실제와 다를 수 있습니다.'; });
+    $('m-branch-cell').hidden = !isExample;
+    $('m-branch').textContent = turns.filter(t => t.relation === '파생').length;
+    const srcPill = `<span class="pill pill-accent">${isExample ? '예시 대화' : '불러온 내 대화'}</span>`;
     const agColor = AGENT_COLOR[s.agent] || 'var(--muted)';
     const skillPills = (m.skills_used || []).slice(0, 3).map(k => `<span class="pill mono">${esc(k)}</span>`).join('');
     $('session-badges').innerHTML = `
       ${srcPill}
-      <span class="pill"><span class="dot" style="background:${agColor}"></span><b>${esc(s.agent)}</b> · <span class="mono">${esc(s.model || '-')}</span></span>
+      ${isExample ? '' : `<span class="pill"><span class="dot" style="background:${agColor}"></span><b>${esc(s.agent)}</b> · <span class="mono">${esc(s.model || '-')}</span></span>`}
       ${skillPills}
     `;
 
-    const ol = $('tree-rows');
     const byId = Object.fromEntries((s.turns || []).map(t => [t.id, t]));
-    ol.innerHTML = (s.turns || []).map(t => {
-      const parent = t.parent ? byId[t.parent] : null;
-      const showTopic = t.topic && t.topic !== parent?.topic;
-      const relCls = t.relation === '교정' ? 'rel-cor' : (t.relation === '파생' || t.relation === '복귀') ? 'rel-branch' : '';
-      return `
-        <li data-id="${esc(t.id)}">
-          <button type="button" class="t-row" aria-selected="${t.id === state.selectedTurnId ? 'true' : 'false'}">
-            <span class="t-meta">
-              <span class="mono">${esc(t.id)}</span>
-              ${showTopic ? `<b>${esc(t.topic)}</b>` : ''}
-              <span class="${relCls}">${esc(t.relation || '이어감')}</span>
-              ${t.target ? `<span class="mono" style="font-size:10.5px;">← ${esc(t.target)}</span>` : ''}
-            </span>
-            <span class="t-say">${esc(t.text)}</span>
-          </button>
-        </li>
-      `;
-    }).join('');
-
-    ol.querySelectorAll('li[data-id] button').forEach(btn => {
-      btn.onclick = () => selectTurn(btn.parentElement.dataset.id);
-    });
+    const early = (s.answers || []).filter(a => !byId[a.after_turn]); // said before the first request
+    $('tree-rows').innerHTML = (early.length ? `<li>${answersRow(s, early)}</li>` : '')
+      + (s.turns || []).map(t => turnHtml(s, t, byId)).join('');
 
     renderTurnInspector();
     updateContextLabels();
-    requestAnimationFrame(drawTreeSvg);
+    updateAllButton();
+    layoutTree();
+    const selected = turnBubble(state.selectedTurnId);
+    if (selected && state.selectedTurnId !== s.turns[0].id) scrollInTree(selected, 'instant');
+    else $('tree-scroll').scrollTop = 0;
   }
+
+  const MORE = '<button type="button" class="more" aria-expanded="false" hidden>더 보기</button>';
+  // The person's own text stays as typed; only links hidden by masking are shown quietly
+  const requestHtml = text => esc(text).replace(/\[([^\[\]]+)\]\(\[(?:LINK|LOCAL)[A-Z_]*\]\)/g, '$1 <span class="quiet">(가린 링크)</span>');
+
+  function turnHtml(s, t, byId) {
+    const parent = t.parent ? byId[t.parent] : null;
+    const showTopic = t.topic && t.topic !== parent?.topic;
+    const relCls = t.relation === '교정' ? 'rel-cor' : (t.relation === '파생' || t.relation === '복귀') ? 'rel-branch' : '';
+    const answers = (s.answers || []).filter(a => a.after_turn === t.id);
+    return `
+      <li data-id="${esc(t.id)}">
+        <div class="say me">
+          <div class="say-meta">
+            ${showTopic ? `<b>${esc(t.topic)}</b>` : ''}
+            <span class="${relCls}">${esc(t.relation || '이어감')}</span>
+            ${t.target ? `<button type="button" class="ref mono" data-ref="${esc(t.target)}" aria-label="${esc(t.target)}로 이동">← ${esc(t.target)}</button>` : ''}
+            ${MORE}
+            <span>나 · <span class="mono">${esc(t.id)}</span></span>
+          </div>
+          <button type="button" class="bubble-me" aria-current="${t.id === state.selectedTurnId}"><span class="clip">${requestHtml(t.text)}</span></button>
+        </div>
+        ${answers.length ? answersRow(s, answers) : '<p class="say-none">저장된 답변이 없습니다.</p>'}
+      </li>`;
+  }
+  const plainText = text => text.replace(/\[([^\[\]]*)\]\((?:\[[A-Z_]+\]|[^()\s]*)\)/g, '$1').replace(/^\s*(?:>\s*)*(?:[-*•]\s+|\d{1,2}\.\s+)?/, '')
+    .replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim();
+  // The first sentence as it was written, past a leading heading, table, code block or attachment
+  function firstSentence(text) {
+    const lines = text.replace(/```[\s\S]*?(?:```|$)/g, '\n').split('\n').map(x => x.trim()).filter(Boolean);
+    const line = lines.find(x => !/^(?:#{1,6}\s|\||-{3,}$|::[\w-]+\{)/.test(x));
+    if (!line) return plainText((lines[0] || '').replace(/^#{1,6}\s+/, '').replace(/^\|.*/, '')) || '표나 코드로 된 답변';
+    const plain = plainText(line);
+    return plain.match(/^.*?[.!?…](?=\s|$)/)?.[0] || plain;
+  }
+  const speaker = s => ['Imported', '사용자 입력'].includes(s.agent) ? 'AI' : s.agent;
+  const fullText = a => (a.segments || []).map(g => g.text).join('\n\n');
+
+  // Folded to the first sentence of the last answer: earlier ones are often only "확인해 볼게요"
+  function answersRow(s, answers) {
+    const last = answers.at(-1), gist = firstSentence(fullText(last));
+    const who = `<span class="who">${esc(speaker(s))} · <span class="mono">${esc(last.id)}</span></span>`;
+    const nothingMore = answers.length === 1 && !last.truncated && plainText(fullText(last)) === gist;
+    if (nothingMore) return `<div class="say ai" data-answer="${esc(last.id)}"><p class="ans-only" tabindex="-1">${who}${esc(gist)}</p></div>`;
+    return `
+      <div class="say ai">
+        <button type="button" class="ans-line" aria-expanded="false">${who}<span class="gist">${esc(gist)}</span>${
+          answers.length > 1 ? `<span class="count">답변 ${answers.length}개</span>` : ''}<span class="chev" aria-hidden="true"></span></button>
+        <div class="ans-full" hidden></div>
+      </div>`;
+  }
+  const answersOf = li => state.activeSession.answers.filter(a => li.dataset.id
+    ? a.after_turn === li.dataset.id : !state.activeSession.turns.some(t => t.id === a.after_turn));
+
+  // Opens or folds the answers of one request. The full text is only built when it is first opened.
+  function openAnswers(li, open) {
+    const line = li.querySelector('.ans-line');
+    if (!line) return;
+    const full = li.querySelector('.ans-full'), answers = answersOf(li);
+    if (open && !full.childElementCount) {
+      full.innerHTML = answers.map(a => `
+        <div data-answer="${esc(a.id)}">
+          ${answers.length > 1 ? `<div class="say-meta">${esc(speaker(state.activeSession))} · <span class="mono">${esc(a.id)}</span></div>` : ''}
+          <div class="bubble-ai" tabindex="-1"><div class="answer md">${answerBody(a)}</div></div>
+        </div>`).join('');
+    }
+    full.hidden = !open;
+    line.setAttribute('aria-expanded', String(open));
+    line.querySelector('.gist').hidden = open;
+    line.parentElement.classList.toggle('open', open);
+  }
+  // Changes the height of rows without moving the given element on screen
+  function keepInPlace(el, change) {
+    const before = el.getBoundingClientRect().top;
+    change();
+    layoutTree();
+    $('tree-scroll').scrollTop += el.getBoundingClientRect().top - before;
+  }
+  const allOpen = () => !$('tree-rows').querySelector('.ans-line[aria-expanded="false"]');
+  function updateAllButton() {
+    const btn = $('btn-all-answers'), open = allOpen();
+    btn.hidden = !$('tree-rows').querySelector('.ans-line');
+    btn.textContent = open ? '모두 접기' : '모두 펼치기';
+    btn.setAttribute('aria-label', '답변 ' + btn.textContent);
+  }
+
+  // One answer, in the parts it was stored in, so a reference such as A2.5 can point at its part
+  function answerBody(a) {
+    return (a.segments || []).map(g => `<div class="part" data-part="${esc(g.id)}">${renderSavedAnswer(g.text)}${
+      g.truncated ? '<p class="ti-cut">이 부분은 여기까지만 저장되어 있습니다.</p>' : ''}</div>`).join('')
+      + (a.truncated ? '<p class="ti-cut">답변이 여기까지만 저장되어 있습니다.</p>' : '');
+  }
+
+  const turnBubble = tid => tid && $('tree-rows').querySelector(`li[data-id="${tid}"] .bubble-me`);
 
   function selectTurn(tid, shouldScroll = false) {
     state.selectedTurnId = tid;
     $('tree-rows').querySelectorAll('li[data-id]').forEach(li => {
-      const btn = li.firstElementChild;
-      const on = li.dataset.id === tid;
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-      if (on && shouldScroll) {
-        li.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        btn.classList.remove('flash');
-        void btn.offsetWidth;
-        btn.classList.add('flash');
-      }
+      li.querySelector('.bubble-me').setAttribute('aria-current', String(li.dataset.id === tid));
     });
     renderTurnInspector();
     updateContextLabels();
     drawTreeSvg();
+    if (shouldScroll && tid) showInTree(turnBubble(tid));
   }
 
-  function findLinkedAnswer(s, target) {
-    if (!s || !target) return '';
-    if (target.startsWith('U')) {
-      return (s.turns || []).find(t => t.id === target)?.text || '';
+  function scrollInTree(el, behavior) {
+    const smooth = behavior !== 'instant' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fits = el.offsetHeight < $('tree-scroll').clientHeight;
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block: fits ? 'center' : 'start' });
+  }
+  function showInTree(el) {
+    scrollInTree(el);
+    const bubble = el.closest('.bubble-me, .bubble-ai, .ans-only') || el;
+    bubble.focus({ preventScroll: true });
+    bubble.classList.remove('flash');
+    void bubble.offsetWidth;
+    bubble.classList.add('flash');
+  }
+  // Goes to a request (U4), an answer (A2) or a part of one (A2.5). A part that was not stored leads to its answer.
+  function goToRef(ref, select) {
+    if (ref.startsWith('U')) {
+      if (!turnBubble(ref)) return;
+      if (select) selectTurn(ref, true); else showInTree(turnBubble(ref));
+      return;
     }
-    const aid = target.split('.')[0];
-    const ans = (s.answers || []).find(a => a.id === aid);
-    if (!ans) return '';
-    if (target.includes('.')) {
-      return (ans.segments || []).find(g => g.id === target)?.text || '';
-    }
-    return (ans.segments || []).map(g => g.text).join('\n\n');
+    const id = ref.split('.')[0];
+    const owner = state.activeSession.answers?.find(a => a.id === id)?.after_turn;
+    const li = $('tree-rows').querySelector(`li[data-id="${owner}"]`) || $('tree-rows').querySelector('li:not([data-id])');
+    if (!li) return;
+    if (select && li.dataset.id) selectTurn(li.dataset.id);
+    openAnswers(li, true);
+    updateAllButton();
+    layoutTree();
+    const answer = li.querySelector(`[data-answer="${id}"]`);
+    if (answer) showInTree(answer.querySelector(`[data-part="${ref}"]`) || answer.querySelector('.bubble-ai, .ans-only'));
   }
 
-  // Saved answers lost most of their line breaks, so lists, headings, tables and code arrive on one line.
-  // This puts the breaks back for reading only. The stored text is untouched.
-  // Imported answers still have their line breaks, so restore = false only formats what is there.
-  function renderSavedAnswer(raw, restore = true) {
+  $('tree-rows').onclick = e => {
+    const ref = e.target.closest('.ref'), more = e.target.closest('.more'), line = e.target.closest('.ans-line');
+    if (ref) { goToRef(ref.dataset.ref); return; }
+    if (line) {
+      keepInPlace(line, () => openAnswers(line.closest('li'), line.getAttribute('aria-expanded') !== 'true'));
+      updateAllButton();
+      return;
+    }
+    if (more) {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      keepInPlace(more.closest('.say').querySelector('.bubble-me'), () => {
+        more.closest('.say').querySelector('.clip').classList.toggle('open', open);
+        more.textContent = open ? '접기' : '더 보기';
+        more.setAttribute('aria-expanded', String(open));
+      });
+      return;
+    }
+    const tid = e.target.closest('li[data-id]')?.dataset.id;
+    if (!tid) return;
+    if (e.target.closest('.bubble-me')) { selectTurn(tid); return; }
+    // A plain click in an answer picks its turn; selecting text or using a link in it does not
+    if (e.target.closest('.bubble-ai') && !e.target.closest('a') && getSelection().isCollapsed) selectTurn(tid);
+  };
+  $('btn-all-answers').onclick = () => {
+    const rows = [...$('tree-rows').children], open = !allOpen();
+    const top = $('tree-scroll').getBoundingClientRect().top;
+    const first = rows.find(li => li.getBoundingClientRect().bottom > top) || rows[0];
+    keepInPlace(first, () => rows.forEach(li => openAnswers(li, open)));
+    updateAllButton();
+  };
+
+  // Formats a stored answer: headings, lists, tables, code and links. Everything else is escaped.
+  function renderSavedAnswer(raw) {
     const held = [];
     const hold = html => `\u0001${held.push(html) - 1}\u0001`;
     const fill = html => html.replace(/\u0001(\d+)\u0001/g, (_m, i) => fill(held[i]));
@@ -1308,21 +1501,13 @@
     };
 
     let txt = String(raw || '').replace(/[\u0001\u0002]/g, '')
-      .replace(restore ? /```\w*\s+([\s\S]*?)(?:```|$)/g : /```[^\n`]*\n([\s\S]*?)(?:```|$)/g, (_m, code) =>
-        `\n${hold(`<pre><code>${esc(restore ? code.trim() : code.trimEnd())}</code></pre>`)}\n`)
+      .replace(/^::[\w-]+\{[^}\n]*?title="([^"\n]*)"[^}\n]*\}$/gm, (_m, title) => hold(`<span class="quiet">(화면 첨부: ${esc(title)})</span>`))
+      .replace(/```[^\n`]*\n([\s\S]*?)(?:```|$)/g, (_m, code) => `\n${hold(`<pre><code>${esc(code.trimEnd())}</code></pre>`)}\n`)
       .replace(/`([^`\n]+)`/g, (_m, code) => hold(`<code>${esc(code)}</code>`))
-      .replace(/\[([^\[\]]+)\]\((?:file:\/\/\/)?\[(?:LINK|LOCAL)[A-Z_]*\][^()]*\)/g, '$1')
+      .replace(/\[([^\[\]]+)\]\(\[(?:LINK|LOCAL)[A-Z_]*\]\)/g, (_m, label) => `${label} ${hold('<span class="quiet">(가린 링크)</span>')}`)
       .replace(/\[([^\[\]]+)\]\((https?:\/\/[^\s()]+)\)/g, (_m, label, url) =>
         hold(`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`));
-    txt = holdTables(txt);
-    if (!restore) txt = txt.replace(/^[^\S\n]*-{3,}[^\S\n]*$/gm, '').replace(/^[^\S\n]*#{1,6} (?=\S)/gm, '\u0002');
-    else txt = txt
-      .replace(/(^|\s)-{3,}(?=\s|$)/g, '\n')
-      .replace(/(^|\s)#{1,6} (?=\S)/g, '\n\u0002')
-      .replace(/([.!?]) (?=\*\*[^*\n]{1,40}\*\* - )/g, '$1\n')
-      .replace(/([.:)\]*다요])(?<!\d\.) (?=\d{1,2}\. \S)/g, '$1\n')
-      .replace(/ - (?=\*\*)/g, '\n- ')
-      .replace(/([^\sA-Za-z0-9(]) - (?=[^\s(])/g, '$1\n- ');
+    txt = holdTables(txt).replace(/^[^\S\n]*-{3,}[^\S\n]*$/gm, '').replace(/^[^\S\n]*#{1,6} (?=\S)/gm, '\u0002');
 
     let html = '', list = '';
     const setList = (tag, attrs = '') => {
@@ -1337,9 +1522,8 @@
       if (bullet) { setList('ul'); html += `<li>${inline(bullet[1])}</li>`; continue; }
       if (num) { setList('ol', ` start="${num[1]}"`); html += `<li>${inline(num[2])}</li>`; continue; }
       setList('');
-      if (/^\u0001\d+\u0001$/.test(line) && !held[line.slice(1, -1)].startsWith('<code>')) { html += line; continue; }
-      // A heading that swallowed the following sentence is shown as a normal paragraph
-      const isHead = line[0] === '\u0002' && (!restore || line.length <= 50);
+      if (/^\u0001\d+\u0001$/.test(line) && /^<(?:pre|div)/.test(held[line.slice(1, -1)])) { html += line; continue; }
+      const isHead = line[0] === '\u0002';
       html += `<p${isHead ? ' class="ti-h"' : ''}>${inline(line.replace('\u0002', ''))}</p>`;
     }
     setList('');
@@ -1347,13 +1531,11 @@
   }
 
   // Every answer that followed this request, in order
-  function importedAnswersHtml(s, t) {
+  function answersHtml(s, t) {
     const items = (s.answers || []).filter(a => a.after_turn === t.id).map(a => {
-      const text = (a.segments || []).map(g => g.text).join('\n\n');
       return `<div class="ti-answer-item">
         <div class="ti-label">답변 · ${esc(a.id)}</div>
-        <div class="ti-text ti-answer md">${renderSavedAnswer(text, false)}</div>
-        ${a.truncated ? '<p class="ti-cut">답변이 여기까지만 저장되어 있습니다.</p>' : ''}
+        <div class="ti-text answer md">${answerBody(a)}</div>
       </div>`;
     });
     return items.join('') || '<p class="ti-cut">이 요청에는 저장된 답변이 없습니다.</p>';
@@ -1370,24 +1552,9 @@
       : `<span class="pill">${esc(t.relation || '이어감')}</span>`;
     $('ti-title').innerHTML = `<span class="mono">${esc(t.id)}</span> ${relTag} <span class="ti-topic">${esc(t.topic || '')}</span>`;
     $('btn-coach-turn').textContent = `${t.id} 집중 분석`;
-    $('ti-user-text').textContent = t.text;
+    $('ti-user-text').innerHTML = requestHtml(t.text);
 
-    const isImported = s.source === 'imported' || s.source === 'pasted';
-    $('ti-answers').hidden = !isImported;
-    if (isImported) $('ti-answers').innerHTML = importedAnswersHtml(s, t);
-
-    const linked = isImported ? '' : findLinkedAnswer(s, t.target);
-    $('ti-linked-wrap').hidden = !linked;
-    if (linked) {
-      const isAnswer = t.target.startsWith('A');
-      const el = $('ti-linked-text');
-      $('ti-linked-label').textContent = `${isAnswer ? '이어받은 답변' : '이어받은 요청'} · ${t.target}`;
-      el.classList.toggle('plain', !isAnswer);
-      el.classList.toggle('md', isAnswer);
-      if (isAnswer) el.innerHTML = renderSavedAnswer(linked);
-      else el.textContent = linked;
-      $('ti-linked-cut').hidden = !(isAnswer && /…\s*$/.test(linked));
-    }
+    $('ti-answers').innerHTML = answersHtml(s, t);
 
     const errs = (s.tool_errors || []).filter(e => e.after_turn === t.id);
     $('ti-errors-wrap').hidden = !errs.length;
@@ -1405,16 +1572,20 @@
     if (!s || !(s.turns || []).length) { svg.replaceChildren(); return; }
     const turns = s.turns;
     const widest = Math.max(0, ...turns.map(t => t.column || 0));
-    const step = Math.min(22, 110 / Math.max(1, widest));
-    const gutter = Math.round(widest * step + 28);
+    const narrow = wrap.clientWidth < 420;
+    wrap.classList.toggle('narrow', narrow);
+    const step = Math.min(narrow ? 13 : 22, (narrow ? 52 : 110) / Math.max(1, widest));
+    const gutter = Math.round(widest * step + (narrow ? 26 : 34));
     wrap.style.setProperty('--gutter', gutter + 'px');
 
     const byId = Object.fromEntries(turns.map(t => [t.id, t]));
     const at = {};
+    const top = wrap.getBoundingClientRect().top;
     for (const t of turns) {
-      const li = $('tree-rows').querySelector(`li[data-id="${t.id}"]`);
-      if (!li) return;
-      at[t.id] = { x: 14 + (t.column || 0) * step, y: li.offsetTop + 22 };
+      const box = turnBubble(t.id)?.getBoundingClientRect();
+      if (!box) return;
+      // level with the first line of the request, or its middle when it is a single line
+      at[t.id] = { x: (narrow ? 9 : 14) + (t.column || 0) * step, y: box.top - top + Math.min(15, box.height / 2) };
     }
     const pathSet = new Set();
     for (let id = state.selectedTurnId; id && !pathSet.has(id); id = byId[id]?.parent) {
@@ -1454,11 +1625,26 @@
       });
     }
   }
-  new ResizeObserver(drawTreeSvg).observe($('tree-rows'));
+  // Offers "더 보기" only where text is really cut, then lines the rail up with the requests
+  function layoutTree() {
+    if (!state.activeSession) return;
+    drawTreeSvg(); // sets the rail width, which decides how the text wraps
+    const clips = [...$('tree-rows').querySelectorAll('.clip:not(.open)')].map(el => [el, el.scrollHeight > el.clientHeight + 2]);
+    for (const [el, isCut] of clips) el.closest('.say').querySelector('.more').hidden = !isCut;
+    drawTreeSvg();
+  }
+  // Also runs when text expands, the pane is resized or a font arrives
+  new ResizeObserver(() => requestAnimationFrame(layoutTree)).observe($('tree-rows'));
 
   function updateContextLabels() {
     const s = state.activeSession;
-    if (!s) return;
+    if (!s) {
+      $('starter-compare').hidden = $('btn-clear-turn').hidden = true;
+      $('chat-ctx-pill').textContent = '선택한 대화 없음';
+      $('composer-ctx-text').textContent = '먼저 대화를 불러오거나 예시 대화를 열어 주세요.';
+      return;
+    }
+    $('starter-compare').hidden = state.importedSessions.length < 2 || !state.importedSessions.includes(s);
     const turnPart = state.selectedTurnId ? ` · ${state.selectedTurnId} 선택` : '';
     $('chat-ctx-pill').textContent = `${s.id} (${s.agent})${turnPart}`;
     $('composer-ctx-text').textContent = `분석 문맥: ${s.id} · ${(s.title || '').slice(0, 36)}${turnPart}`;
@@ -1564,21 +1750,15 @@
     });
   }
 
-  function wireMarkdownInteractions(container, blocks) {
+  // sid: the conversation the answer is about, which may not be the open one any more
+  function wireMarkdownInteractions(container, blocks, sid) {
     wireCardRefs(container);
     container.querySelectorAll('.turn-ref').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const ref = btn.dataset.ref;
-        if (!state.activeSession) return;
-        let targetTurn = ref;
-        if (ref.startsWith('A')) {
-          const num = parseInt(ref.slice(1).split('.')[0], 10);
-          const asked = (state.activeSession.turns || []).filter(t => (t.after || 0) < num);
-          targetTurn = asked.length ? asked[asked.length - 1].id : state.activeSession.turns?.[0]?.id;
-        }
-        if (targetTurn && (state.activeSession.turns || []).some(t => t.id === targetTurn)) {
-          selectTurn(targetTurn, true);
-        }
+        if (state.activeSession?.id !== sid) await loadSession(sid);
+        if (state.activeSession?.id !== sid) return;
+        goToRef(ref, true);
       };
     });
     container.querySelectorAll('.copy-code-btn').forEach(btn => {
@@ -1605,6 +1785,12 @@
   async function sendChat(text) {
     const msg = String(text || '').trim();
     if (!msg || state.streaming) return;
+    if (!state.activeSession) {
+      toast('먼저 대화를 불러오거나 예시 대화를 열어 주세요.');
+      $('btn-start-import').scrollIntoView({ block: 'center' });
+      $('btn-start-import').focus();
+      return;
+    }
     if (!state.health?.has_server_key && !state.apiKey) {
       $('key-popover').hidden = false;
       $('api-key-input').focus();
@@ -1616,9 +1802,10 @@
     if (wc) wc.hidden = true;
 
     const feed = $('chat-feed');
-    const ctxText = state.activeSession
-      ? `${state.activeSession.id}${state.selectedTurnId ? ' · ' + state.selectedTurnId : ''}`
-      : '전체 세션';
+    const ctxText = `${state.activeSession.id}${state.selectedTurnId ? ' · ' + state.selectedTurnId : ''}`;
+    const sid = state.activeSession.id;
+    // Imported conversations are only sent when one of them is being analysed, not for the example
+    const mine = state.importedSessions.includes(state.activeSession) ? state.importedSessions : [];
 
     // Append User Bubble
     const uWrap = document.createElement('div');
@@ -1689,7 +1876,7 @@
       const focused = [...elMd.querySelectorAll('button, a')].indexOf(document.activeElement);
       const { html, blocks } = renderMarkdown(answerText);
       elMd.innerHTML = html;
-      wireMarkdownInteractions(elMd, blocks);
+      wireMarkdownInteractions(elMd, blocks, sid);
       if (focused >= 0) elMd.querySelectorAll('button, a')[focused]?.focus({ preventScroll: true });
     };
     elMd.addEventListener('pointerdown', () => {
@@ -1844,11 +2031,11 @@
         signal: state.abortCtrl.signal,
         body: JSON.stringify({
           message: msg,
-          history: state.chatHistory.slice(-8),
+          // Only what was said about this conversation: the chat may hold answers about others
+          history: state.chatHistory.filter(h => h.sid === sid).slice(-8).map(({ role, content }) => ({ role, content })),
           session_id: state.activeSessionId,
           turn_id: state.selectedTurnId,
-          pasted_session: state.importedSessions[0] || null,
-          pasted_sessions: state.importedSessions.length ? state.importedSessions : null,
+          pasted_sessions: mine.length ? mine : null,
           api_key: state.apiKey || null,
         }),
       });
@@ -1878,7 +2065,7 @@
         }
       }
       if (answerText.trim()) {
-        state.chatHistory.push({ role: 'user', content: msg }, { role: 'assistant', content: answerText });
+        state.chatHistory.push({ sid, role: 'user', content: msg }, { sid, role: 'assistant', content: answerText });
       }
     } catch (err) {
       elSpin.hidden = true;
@@ -1908,6 +2095,11 @@
     const b = e.target.closest('.session-item');
     if (b && b.dataset.id !== state.activeSessionId) loadSession(b.dataset.id);
   };
+  $('btn-home').onclick = goHome;
+  $('btn-start-example').onclick = async () => {
+    await loadSession(state.sessions[0].id);
+    focusSelectedTurn(); // the button is gone now
+  };
   $('btn-clear-turn').onclick = () => selectTurn(null);
 
   $('btn-coach-session').onclick = () => {
@@ -1931,7 +2123,7 @@
   const submitInput = () => {
     if (state.streaming) return;
     sendChat(chatInput.value);
-    if (!state.streaming) return; // not sent (no API key yet), so keep what was typed
+    if (!state.streaming) return; // not sent (no conversation or API key yet), so keep what was typed
     chatInput.value = '';
     chatInput.style.height = 'auto';
   };
@@ -1979,6 +2171,7 @@ ChatGPT의 말:
 
   // Same caps as agent_core/store.py _build_session: anything past them is dropped by the server anyway
   const LOG_MAX_TURNS = 80, LOG_MAX_ANSWERS = 120, LOG_MAX_CHARS = 55000, LOG_MAX_USER = 2000, LOG_MAX_ANSWER = 1200;
+  const MAX_IMPORTED = 12; // the server reads this many per coaching request
   const MAX_UPLOAD_BYTES = 3.5 * 1024 * 1024, MAX_UPLOAD_CHARS = 2000000;
 
   async function capMessages(messages) {
@@ -2152,11 +2345,11 @@ ChatGPT의 말:
       : '이 폴더에서 대화를 찾지 못했습니다. 위 경로의 폴더를 골랐는지 확인해 주세요.');
     $('btn-conv-more').hidden = added < 20;
   }
-  const importConversation = conv => runImport(async () => {
+  const importConversation = conv => runImport([{ load: async () => {
     const { raw, cut } = await conv.load();
     if (!raw) throw new Error('불러올 질문과 답변이 없습니다.');
     return { raw, cut, filename: conv.filename };
-  });
+  } }]);
   const formatDate = d => Number.isNaN(+d) ? '' : d.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 
   async function* folderConversations(files) {
@@ -2231,44 +2424,101 @@ ChatGPT의 말:
   $('btn-conv-more').onclick = showMoreConversations;
   $('share-form').onsubmit = async e => {
     e.preventDefault();
-    if (await runImport(async () => ({ url: $('share-url').value.trim() }))) $('share-url').value = '';
+    if (await runImport([{ load: async () => ({ url: $('share-url').value.trim() }) }])) $('share-url').value = '';
   };
   showSource('chatgpt-web');
 
-  async function readPickedFile(file) {
-    if (!file) return;
-    let text = '', cut = false;
+  // Reads one file, for the paste box or a drop. A long export comes back as { convs } to choose from.
+  async function loadFile(file) {
+    if (!/\.(jsonl?|md|txt|log)$/i.test(file.name)) throw new Error('지원하지 않는 형식입니다. .json · .jsonl · .md · .txt 파일만 됩니다.');
+    let raw = '', cut = false;
     try {
-      if (/\.jsonl$/i.test(file.name)) ({ raw: text, cut } = await extractLog(file));
+      if (/\.jsonl$/i.test(file.name)) ({ raw, cut } = await extractLog(file));
       if (/\.json$/i.test(file.name)) {
         const data = JSON.parse(await file.text());
         const convs = Array.isArray(data) ? data.filter(isExport) : [];
         // The server takes 10 conversations per request, so let the person choose from longer exports
-        if (convs.length > 10) {
-          await showConversations(exportConversations(convs, file.name));
-          $('conv-list').scrollIntoView({ block: 'nearest' });
-          return;
-        }
-        ({ raw: text, cut } = await compactExport(data) || { raw: '', cut: false });
+        if (convs.length > 10) return { convs };
+        ({ raw, cut } = await compactExport(data) || { raw: '', cut: false });
       }
     } catch { /* fall through: the server reports unreadable files */ }
-    if (!text) {
-      if (file.size > MAX_UPLOAD_BYTES) {
-        toast('파일이 3.5MB를 넘습니다. 필요한 대화만 복사해 붙여넣어 주세요.');
-        return;
-      }
-      text = await file.text();
+    if (!raw) {
+      if (file.size > MAX_UPLOAD_BYTES) throw new Error('파일이 3.5MB를 넘습니다. 필요한 대화만 복사해 붙여넣어 주세요.');
+      raw = await file.text();
+      if (!raw.trim()) throw new Error('빈 파일입니다.');
     }
+    return { raw, cut, filename: file.name, title: /\.jsonl$/i.test(file.name) ? '' : file.name.replace(/\.[^.]+$/, '').slice(0, 200) };
+  }
+  async function showExportList(convs, filename) {
+    if ($('paste-modal').hidden) openImport();
+    await showConversations(exportConversations(convs, filename));
+    $('conv-list').scrollIntoView({ block: 'nearest' });
+  }
+
+  async function readPickedFile(file) {
+    if (!file) return;
+    let picked;
+    try { picked = await loadFile(file); } catch (err) { toast(err.message); return; }
+    if (picked.convs) { showExportList(picked.convs, file.name); return; }
     state.pendingFilename = file.name;
-    state.pendingCut = cut;
-    $('paste-text').value = text;
+    state.pendingCut = picked.cut;
+    $('paste-text').value = picked.raw;
     if (!$('paste-title').value.trim() || $('paste-title').value === state.autoTitle) {
-      state.autoTitle = /\.jsonl$/i.test(file.name) ? '' : file.name.replace(/\.[^.]+$/, '');
-      $('paste-title').value = state.autoTitle;
+      $('paste-title').value = state.autoTitle = picked.title;
     }
     $('dropzone-title').textContent = `선택된 파일: ${file.name}`;
     toast(`${file.name} 파일을 불러왔습니다. "트리 생성하고 코칭 시작"을 눌러주세요.`);
   }
+
+  // Dropping works anywhere in the window, with or without the import window open
+  async function folderFiles(dir) {
+    const reader = dir.createReader(), out = [];
+    while (true) {
+      const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+      if (!batch.length) return out;
+      for (const entry of batch) {
+        if (entry.isDirectory && entry.name !== 'subagents') out.push(...await folderFiles(entry));
+        else if (entry.isFile && entry.name.endsWith('.jsonl')) out.push(await new Promise((ok, no) => entry.file(ok, no)));
+      }
+    }
+  }
+  async function importDropped(data) {
+    // Both lists are only readable during the event, so take them before the first await
+    const entries = [...data.items].filter(i => i.kind === 'file').map(i => i.webkitGetAsEntry?.());
+    const files = [...data.files].filter((_f, i) => !entries[i]?.isDirectory);
+    const folders = entries.filter(entry => entry?.isDirectory);
+    if (importCtrl) { toast('다른 대화를 불러오는 중입니다. 잠시 뒤 다시 놓아 주세요.'); return; }
+    if (files.length) {
+      toast('불러오는 중입니다...');
+      await runImport(files.map(file => ({ name: file.name, load: () => loadFile(file) })));
+    }
+    if (folders.length) {
+      try {
+        const logs = (await Promise.all(folders.map(folderFiles))).flat();
+        if ($('paste-modal').hidden) openImport();
+        showSource('claude');
+        await showConversations(folderConversations(logs));
+      } catch { toast('폴더를 읽지 못했습니다. 안에 있는 대화 파일을 놓아 주세요.'); }
+    }
+  }
+
+  // A drag repeats dragover while it lasts, so the hint goes away by itself when those stop (leave, Escape, cancel)
+  let dropHintTimer = null;
+  const hideDropHint = () => { clearTimeout(dropHintTimer); $('drop-hint').hidden = true; };
+  const hideDropHintIn = ms => { clearTimeout(dropHintTimer); dropHintTimer = setTimeout(hideDropHint, ms); };
+  const onFileDrag = (type, fn) => window.addEventListener(type, e => {
+    if ([...(e.dataTransfer?.types || [])].includes('Files')) fn(e);
+  }, true);
+  const allowDrop = e => {
+    e.preventDefault(); // without this the browser opens the file instead
+    e.dataTransfer.dropEffect = 'copy';
+    $('drop-hint').hidden = false;
+    hideDropHintIn(1000);
+  };
+  onFileDrag('dragenter', allowDrop);
+  onFileDrag('dragover', allowDrop);
+  onFileDrag('dragleave', () => hideDropHintIn(100));
+  onFileDrag('drop', e => { e.preventDefault(); hideDropHint(); importDropped(e.dataTransfer); });
 
   const dz = $('paste-dropzone');
   const fi = $('paste-file-input');
@@ -2279,15 +2529,10 @@ ChatGPT의 말:
     fi.value = ''; // so the same file can be picked again
     readPickedFile(file);
   };
-  dz.ondragover = e => { e.preventDefault(); dz.classList.add('dragover'); };
-  dz.ondragleave = () => dz.classList.remove('dragover');
-  dz.ondrop = e => {
-    e.preventDefault();
-    dz.classList.remove('dragover');
-    if (e.dataTransfer?.files?.[0]) readPickedFile(e.dataTransfer.files[0]);
-  };
 
-  function openImport() {
+  let importOpener = null;
+  function openImport(e) {
+    importOpener = e?.currentTarget || $('btn-paste-open');
     $('paste-modal').hidden = false;
     document.querySelectorAll('.topbar, .app-body').forEach(el => { el.inert = true; }); // keeps Tab inside the window
     $('source-seg').querySelector('.active').focus();
@@ -2297,13 +2542,15 @@ ChatGPT의 말:
     setImporting(null);
     $('paste-modal').hidden = true;
     document.querySelectorAll('.topbar, .app-body').forEach(el => { el.inert = false; });
-    $('btn-paste-open').focus();
+    importOpener.focus();
   }
-  $('btn-paste-open').onclick = openImport;
+  $('btn-paste-open').onclick = $('btn-start-import').onclick = $('btn-try-own').onclick = openImport;
   $('btn-paste-close').onclick = $('btn-paste-cancel').onclick = closeImport;
   $('paste-modal').onclick = e => { if (e.target === $('paste-modal')) closeImport(); };
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !e.isComposing && !$('paste-modal').hidden) closeImport();
+    if (e.key !== 'Escape' || e.isComposing) return;
+    hideDropHint();
+    if (!$('paste-modal').hidden) closeImport();
   });
   $('btn-paste-sample').onclick = () => {
     state.pendingFilename = '';
@@ -2327,64 +2574,88 @@ ChatGPT의 말:
     $('btn-share-submit').textContent = ctrl ? '불러오는 중...' : '링크로 불러오기';
   }
 
-  // Runs one import at a time; closing the window cancels it. Resolves to true when the conversation was added.
-  async function runImport(load) {
+  // Sends one conversation (or a short export) to the server and adds the result to the sidebar
+  async function addImport({ url, raw = '', filename = '', title = '', cut = false }, signal) {
+    if (raw.length > MAX_UPLOAD_CHARS || new Blob([raw]).size > MAX_UPLOAD_BYTES) {
+      throw new Error('내용이 너무 깁니다. 필요한 대화만 골라 붙여넣어 주세요.');
+    }
+    const r = await fetch(url ? '/api/share/import' : '/api/pasted/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+      body: JSON.stringify(url ? { url } : { raw_text: raw, filename, title }),
+    });
+    if (!r.ok) {
+      const eb = await r.json().catch(() => ({}));
+      throw new Error(eb.detail || `HTTP ${r.status}`);
+    }
+    const parsed = await r.json();
+    const incoming = (Array.isArray(parsed.sessions) ? parsed.sessions : [parsed.session || parsed]).map(s => ({ ...s }));
+    // Assign non-colliding import-XX IDs so new imports don't overwrite earlier imported chats
+    let nextNum = state.importedSessions.reduce((mx, x) => {
+      const m = String(x.id || '').match(/^import-(\d+)$/);
+      return m ? Math.max(mx, +m[1]) : mx;
+    }, 0);
+    for (const s of incoming) {
+      nextNum += 1;
+      s.id = `import-${String(nextNum).padStart(2, '0')}`;
+    }
+    const merged = [...incoming, ...state.importedSessions];
+    state.importedSessions = merged.slice(0, MAX_IMPORTED);
+    renderAgentFilter();
+    renderSessionList();
+    $('session-list').scrollTop = 0;
+    return { incoming, cut: cut || incoming.some(s => s.truncated), full: merged.length > MAX_IMPORTED };
+  }
+
+  // Runs one batch of imports at a time; closing the window cancels it. Resolves to true when something was added.
+  async function runImport(jobs) {
     if (importCtrl) return false;
     const ctrl = new AbortController();
     setImporting(ctrl);
+    const added = [], failed = [];
+    let picks = null;
     try {
-      const { url, raw = '', filename = '', title = '', cut = false } = await load();
-      if (raw.length > MAX_UPLOAD_CHARS || new Blob([raw]).size > MAX_UPLOAD_BYTES) {
-        throw new Error('내용이 너무 깁니다. 필요한 대화만 골라 붙여넣어 주세요.');
+      for (const [i, { name, load }] of jobs.entries()) {
+        try {
+          if (i >= MAX_IMPORTED) throw new Error(`한 번에 ${MAX_IMPORTED}개까지만 불러옵니다.`);
+          const file = await load();
+          if (file.convs && picks) throw new Error('대화가 많은 파일은 하나씩 놓아 주세요.');
+          if (file.convs) picks = { convs: file.convs, name };
+          else added.push(await addImport(file, ctrl.signal));
+        } catch (err) {
+          if (ctrl.signal.aborted) return false;
+          failed.push(name ? `${name}: ${err.message}` : err.message);
+        }
       }
-      const r = await fetch(url ? '/api/share/import' : '/api/pasted/parse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: ctrl.signal,
-        body: JSON.stringify(url ? { url } : { raw_text: raw, filename, title }),
-      });
-      if (!r.ok) {
-        const eb = await r.json().catch(() => ({}));
-        throw new Error(eb.detail || `HTTP ${r.status}`);
+      if (added.length) {
+        const typing = document.activeElement === $('chat-input');
+        await loadSession(added.at(-1).incoming[0].id);
+        if (!$('paste-modal').hidden) closeImport();
+        if (!typing) focusSelectedTurn();
       }
-      const parsed = await r.json();
-      const incoming = (Array.isArray(parsed.sessions) ? parsed.sessions : [parsed.session || parsed]).map(s => ({ ...s }));
-      const fmt = parsed.detected_format || 'chat_text';
-      // Assign non-colliding import-XX IDs so new imports don't overwrite earlier imported chats
-      let nextNum = state.importedSessions.reduce((mx, x) => {
-        const m = String(x.id || '').match(/^import-(\d+)$/);
-        return m ? Math.max(mx, +m[1]) : mx;
-      }, 0);
-      for (const s of incoming) {
-        nextNum += 1;
-        s.id = `import-${String(nextNum).padStart(2, '0')}`;
-      }
-      const merged = [...incoming, ...state.importedSessions];
-      state.importedSessions = merged.slice(0, 12);
-
-      state.agentFilter = 'ALL';
-      $('agent-seg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.agent === 'ALL'));
-      state.activeSessionId = incoming[0].id;
-      renderSessionList();
-      $('session-list').scrollTop = 0;
-      await loadSession(incoming[0].id);
-      closeImport();
-      toast(`${incoming.length}개 대화(${fmt})를 트리로 변환했습니다!`
-        + (cut || incoming.some(s => s.truncated) ? ' 길어서 일부 내용은 빠졌습니다.' : '')
-        + (merged.length > 12 ? ' 불러온 대화는 최근 12개까지만 남습니다.' : ''));
-      return true;
-    } catch (err) {
-      if (!ctrl.signal.aborted) toast('변환 실패: ' + err.message);
-      return false;
     } finally {
       if (importCtrl === ctrl) setImporting(null);
     }
+    const count = added.reduce((n, a) => n + a.incoming.length, 0);
+    const notes = [];
+    if (jobs.length > 1) notes.push(`파일 ${jobs.length}개 중 ${added.length}개를 불러왔습니다.`);
+    else if (count) notes.push(`대화 ${count}개를 불러왔습니다.`);
+    if (added.some(a => a.cut)) notes.push('길어서 일부 내용은 빠졌습니다.');
+    if (added.some(a => a.full)) notes.push(`불러온 대화는 최근 ${MAX_IMPORTED}개까지만 남습니다.`);
+    if (failed.length) notes.push(`불러오지 못함: ${failed.slice(0, 3).join(' / ')}${failed.length > 3 ? ` 외 ${failed.length - 3}개` : ''}`);
+    if (picks) {
+      notes.push('대화가 많은 파일입니다. 목록에서 골라 주세요.');
+      showExportList(picks.convs, picks.name);
+    }
+    toast(notes.join(' '));
+    return added.length > 0;
   }
 
   $('btn-paste-submit').onclick = async () => {
     const text = $('paste-text').value.trim();
     if (!text) { toast('대화 파일을 올리거나 내용을 붙여넣어 주세요.'); return; }
-    const added = await runImport(async () => {
+    const added = await runImport([{ load: async () => {
       if (/^https?:\/\/\S+$/.test(text)) return { url: text };
       let compact = null;
       try { compact = await compactExport(JSON.parse(text)); } catch { /* plain text or JSONL */ }
@@ -2394,7 +2665,7 @@ ChatGPT의 말:
         filename: state.pendingFilename,
         title: $('paste-title').value.trim().slice(0, 200),
       };
-    });
+    } }]);
     if (added) $('btn-paste-clear').onclick();
   };
 
@@ -2412,9 +2683,7 @@ ChatGPT의 말:
 
       state.sessions = sRes.ok ? await sRes.json() : [];
       renderSessionList();
-      if (state.sessions.length) {
-        await loadSession(state.sessions[0].id);
-      }
+      $('btn-start-example').hidden = !state.sessions.length;
     } catch (err) {
       toast('초기 로드 실패: ' + err.message);
     }
