@@ -1,17 +1,20 @@
+import asyncio
 import copy
 import json
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app as module
-from agent_core import agent
-from agent_core.store import parse_chat, normalize_pasted
+from agent_core import agent, share
+from agent_core.store import CHATGPT_MARKUP, _build_session, parse_chat, normalize_pasted
 from agent_core.tools import make_tools, TOOL_NAMES
 
 
@@ -37,11 +40,12 @@ def client(monkeypatch, store):
     monkeypatch.setattr(module, 'sessions', lambda: copy.deepcopy(store))
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
     module._requests.clear()
+    module._share_requests.clear()
     return TestClient(module.app)
 
 
 def draft():
-    return '## 관찰된 대화 습관\n근거 턴 U1, A1.1\n## Before → After\nBefore: "버튼을 만들어 줘"\nAfter: 버튼을 만들어 줘. 색상은 [확인 필요]\n## 다음 대화 개인 규칙\n조건을 먼저 확인한다.'
+    return '## 관찰된 대화 습관\n근거 턴 U1, A1.1 [K1]\n## Before → After\nBefore: "버튼을 만들어 줘"\nAfter: 버튼을 만들어 줘. 색상은 [확인 필요]\n## 다음 대화 개인 규칙\n조건을 먼저 확인한다.'
 
 
 def test_get_tree(tools):
@@ -371,3 +375,291 @@ def test_real_deep_agent_handles_eight_sequential_tool_calls(store):
     out = graph.invoke({'messages': [('user', '분석해줘')]}, config={'recursion_limit': module.RECURSION_LIMIT})
     assert '관찰된 대화 습관' in out['messages'][-1].content
     assert '/AGENTS.md' in out.get('files', {})
+
+
+@pytest.mark.parametrize('quoted', ['@"자료.zip" 이걸로 "버튼"을 만들어 줘', '@\\"자료.zip\\" 이걸로 \\"버튼\\"을 만들어 줘'])
+def test_validate_accepts_before_that_contains_quotes(store, quoted):
+    store['sess-01']['turns'][0]['text'] = '@"자료.zip" 이걸로 "버튼"을 만들어 줘'
+    validate = next(t for t in make_tools(store) if t.name == 'validate_coaching')
+    text = draft().replace('버튼을 만들어 줘"', quoted + '"', 1)
+    assert validate.invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))['issues'] == []
+    changed = text.replace('이걸로', '그걸로')
+    assert not validate.invoke(dict(draft_markdown=changed, evidence_ids=['U1'], session_id='sess-01'))['passed']
+
+
+def validate_before(store, quote):
+    validate = next(t for t in make_tools(store) if t.name == 'validate_coaching')
+    text = draft().replace('버튼을 만들어 줘"', quote + '"', 1)
+    return validate.invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))['issues']
+
+
+def test_validate_rejects_rewriting_a_correcting_turn(store):
+    store['sess-01']['source'] = 'log'
+    issues = validate_before(store, '아니 색상이 빠졌어')
+    assert len(issues) == 1 and 'U2' in issues[0] and 'U1' in issues[0]
+    assert validate_before(store, '버튼을 만들어 줘') == []
+
+
+@pytest.mark.parametrize('source', ['pasted', 'imported'])
+def test_validate_does_not_trust_correction_labels_of_imported_sessions(store, source):
+    store['sess-01']['source'] = source
+    assert validate_before(store, '아니 색상이 빠졌어') == []
+
+
+def test_validate_allows_correcting_first_turn(store):
+    store['sess-01'].update(source='log', turns=store['sess-01']['turns'][1:])
+    validate = next(t for t in make_tools(store) if t.name == 'validate_coaching')
+    text = draft().replace('버튼을 만들어 줘"', '아니 색상이 빠졌어"', 1).replace('U1', 'U2')
+    assert validate.invoke(dict(draft_markdown=text, evidence_ids=['U2'], session_id='sess-01'))['issues'] == []
+
+
+def test_claude_code_jsonl_skips_api_request_copies(client):
+    rows = [
+        {'type': 'user', 'message': {'role': 'user', 'content': '버튼 만들어줘'}},
+        {'type': 'api-request-blob', 'message': {'role': 'user', 'content': '버튼 만들어줘'}},
+        {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': '만들었습니다'}]}},
+    ]
+    raw = '\n'.join(json.dumps(r, ensure_ascii=False) for r in rows)
+    s = client.post('/api/pasted/parse', json={'raw_text': raw, 'filename': 'x.jsonl'}).json()
+    assert [t['text'] for t in s['turns']] == ['버튼 만들어줘']
+    assert len(s['answers']) == 1
+
+
+SHARE_ID = '01234567-89ab-4cde-8f01-23456789abcd'
+
+
+def shared_conversation():
+    def node(parent, role, text, **extra):
+        return {'parent': parent, 'message': {'author': {'role': role}, 'content': {'parts': [text]}, **extra}}
+    return {'title': '눈길 여행', 'current_node': 'e', 'mapping': {
+        'a': node(None, 'user', '눈 오는데 괜찮을까'),
+        'b': node('a', 'assistant', 'search("눈 예보")', recipient='web.run'),
+        'c': node('b', 'assistant', '숨긴 내용', metadata={'is_visually_hidden_from_conversation': True}),
+        'd': node('c', 'assistant', '괜찮습니다 \ue200cite\ue202turn1\ue201', recipient='all'),
+        'e': node('d', 'user', '아니 저녁에'),
+    }}
+
+
+def use_share_response(monkeypatch, handler):
+    monkeypatch.setattr(module, 'fetch_share', lambda url: share.fetch_share(url, httpx.MockTransport(handler)))
+
+
+def test_share_link_import(client, monkeypatch):
+    seen = []
+    use_share_response(monkeypatch, lambda r: seen.append(str(r.url)) or httpx.Response(200, json=shared_conversation()))
+    response = client.post('/api/share/import', json={'url': f' https://chatgpt.com/share/{SHARE_ID}?utm=x '})
+    assert response.status_code == 200
+    assert seen == [f'https://chatgpt.com/backend-anon/share/{SHARE_ID}']
+    s = response.json()['session']
+    assert s['title'] == '눈길 여행' and [t['text'] for t in s['turns']] == ['눈 오는데 괜찮을까', '아니 저녁에']
+    assert [a['segments'][0]['text'] for a in s['answers']] == ['괜찮습니다']
+
+
+@pytest.mark.parametrize('url', [
+    'https://claude.ai/share/' + SHARE_ID, 'http://169.254.169.254/share/' + SHARE_ID,
+    f'https://chatgpt.com.evil.test/share/{SHARE_ID}', f'https://evil.test/?https://chatgpt.com/share/{SHARE_ID}',
+    f'https://chatgpt.com/share/{SHARE_ID}/../../x', 'https://chatgpt.com/share/abc'])
+def test_share_link_rejects_other_urls(client, monkeypatch, url):
+    use_share_response(monkeypatch, lambda r: pytest.fail('must not fetch'))
+    assert client.post('/api/share/import', json={'url': url}).status_code == 422
+
+
+@pytest.mark.parametrize('reply', [
+    httpx.Response(404), httpx.Response(403, text='<html>'), httpx.Response(302, headers={'location': 'http://127.0.0.1/'}),
+    httpx.Response(200, text='<html>'), httpx.Response(200, json={}), httpx.Response(200, content=b' ' * (share.MAX_BYTES + 1))])
+def test_share_link_failures(client, monkeypatch, reply):
+    use_share_response(monkeypatch, lambda r: reply)
+    response = client.post('/api/share/import', json={'url': f'https://chatgpt.com/share/{SHARE_ID}'})
+    assert response.status_code == 502 and '주세요' in response.json()['detail']
+
+
+def test_share_link_rate_limit(client, monkeypatch):
+    use_share_response(monkeypatch, lambda r: httpx.Response(200, json=shared_conversation()))
+    codes = [client.post('/api/share/import', json={'url': f'https://chatgpt.com/share/{SHARE_ID}'}).status_code for _ in range(21)]
+    assert codes == [200] * 20 + [429]
+
+
+def test_share_link_bad_urls_do_not_use_up_the_limit(client, monkeypatch):
+    use_share_response(monkeypatch, lambda r: httpx.Response(200, json=shared_conversation()))
+    for _ in range(25):
+        assert client.post('/api/share/import', json={'url': 'https://chatgpt.com/share/abc'}).status_code == 422
+    assert client.post('/api/share/import', json={'url': f'https://chatgpt.com/share/{SHARE_ID}'}).status_code == 200
+
+
+def test_share_limit_does_not_fill_the_chat_limit(monkeypatch):
+    monkeypatch.setattr(module, '_share_requests', {f'ip{i}': module.deque([time.monotonic()]) for i in range(10_000)})
+    monkeypatch.setattr(module, '_requests', {})
+    assert not module.allow_request('new', module._share_requests)
+    assert module.allow_request('new')
+
+
+def test_share_link_total_time_is_limited(monkeypatch):
+    class Drip(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for _ in range(100):
+                await asyncio.sleep(0.05)
+                yield b' '
+    monkeypatch.setattr(share, 'MAX_SECONDS', 0.3)
+    started = time.perf_counter()
+    with pytest.raises(share.ShareUnavailable):
+        share.fetch_share(f'https://chatgpt.com/share/{SHARE_ID}', httpx.MockTransport(lambda r: httpx.Response(200, stream=Drip())))
+    assert time.perf_counter() - started < 3
+
+
+@pytest.mark.parametrize('raw', ['x' + '\n' * 8000 + 'x', '\n' * 8000 + 'x'])
+def test_blank_lines_do_not_stall_parsing(raw):
+    started = time.perf_counter()
+    parse_chat(raw)
+    assert time.perf_counter() - started < 2
+
+
+def test_unclosed_chatgpt_markup_does_not_stall_and_keeps_text():
+    started = time.perf_counter()
+    CHATGPT_MARKUP.sub('', '\ue200' * 100_000)
+    assert time.perf_counter() - started < 2
+    assert CHATGPT_MARKUP.sub('', '앞 \ue200cite 본문 \ue200cite\ue202turn1\ue201 뒤') == '앞 \ue200cite 본문  뒤'
+
+
+@pytest.mark.parametrize('text', ['\n' * 8000, 'Before' + ' ' * 8000, 'x Before:' * 3000, '다음 대화' * 3000, '-' * 20_000, 'Before: ' + '“' * 20_000, 'Before: "a' + '\n' * 8000])
+def test_validate_does_not_stall(tools, text):
+    started = time.perf_counter()
+    tools['validate_coaching'].invoke(dict(draft_markdown='x' + text + 'x', evidence_ids=['U1'], session_id='sess-01'))
+    assert time.perf_counter() - started < 2
+
+
+def parse(client, data, filename='x.json'):
+    raw = data if isinstance(data, str) else json.dumps(data)
+    return client.post('/api/pasted/parse', json={'raw_text': raw, 'filename': filename})
+
+
+def test_half_emoji_is_replaced(client):
+    conv = shared_conversation()
+    conv['title'] = '여행 \ud83d'
+    conv['mapping']['a']['message']['content']['parts'] = ['끝 \ud83d']
+    session = parse(client, conv).json()['session']
+    assert session['title'] == '여행 \ufffd' and session['turns'][0]['text'] == '끝 \ufffd'
+
+
+@pytest.mark.parametrize('metadata', [['x'], 'x', 1])
+def test_chatgpt_metadata_of_any_type(client, metadata):
+    conv = shared_conversation()
+    conv['mapping']['a']['message']['metadata'] = metadata
+    assert parse(client, conv).status_code == 200
+
+
+@pytest.mark.parametrize('created', ['[1]', '1' + '0' * 400, '"x"'])
+def test_chatgpt_create_time_of_any_type(client, created):
+    conv = shared_conversation()
+    del conv['current_node']
+    conv['mapping']['a']['message']['create_time'] = '@@'
+    assert parse(client, json.dumps(conv).replace('"@@"', created)).status_code == 200
+
+
+@pytest.mark.parametrize('content, expected', [
+    ('<pasted_content id="a1">긴 로그</pasted_content id="a1">\n이게 왜 이래?', '이게 왜 이래?'),
+    ('<pasted_content id="a1">이것만 붙였어</pasted_content id="a1">', '이것만 붙였어'),
+    ('<div> 가 왜 안 보여?', '<div> 가 왜 안 보여?'),
+    ('<command-name>/x</command-name>\n<command-args>a</command-args> 이어서 해줘', '이어서 해줘'),
+    ([{'type': 'text', 'text': '<system-reminder>규칙</system-reminder>'}, {'type': 'text', 'text': '고쳐줘'}], '고쳐줘'),
+    ([{'type': 'text', 'text': '고쳐줘'}, {'type': 'text', 'text': '<ide_selection>코드</ide_selection>'}], '고쳐줘'),
+    ([{'type': 'input_text', 'text': '<image name=[Image #1]>'}, {'type': 'input_text', 'text': '</image>'}, {'type': 'input_text', 'text': '이 화면'}], '이 화면'),
+    ('<system-reminder>닫히지 않음', None), ('<task-notification>끝</task-notification>', None), ('# AGENTS.md instructions for x', None)])
+def test_log_system_tags(client, content, expected):
+    rows = [{'type': 'user', 'message': {'role': 'user', 'content': '첫 질문'}}, {'type': 'user', 'message': {'role': 'user', 'content': content}}]
+    codex = [{'type': 'response_item', 'payload': r['message']} for r in rows]
+    for log in (rows, codex):
+        turns = parse(client, '\n'.join(json.dumps(r) for r in log), 'x.jsonl').json()['turns']
+        assert [t['text'] for t in turns] == ['첫 질문'] + ([expected] if expected else [])
+
+
+def test_log_skips_compact_summary(client):
+    rows = [{'type': 'user', 'isCompactSummary': True, 'message': {'role': 'user', 'content': 'the wrong summary'}},
+            {'type': 'user', 'message': {'role': 'user', 'content': '이어서'}}]
+    turns = parse(client, '\n'.join(json.dumps(r) for r in rows), 'x.jsonl').json()['turns']
+    assert [t['text'] for t in turns] == ['이어서']
+
+
+@pytest.mark.parametrize('messages, cut', [([('user', 'a')], False), ([('user', 'a' * 2001)], True), ([('user', 'a'), ('assistant', 'b' * 1201)], True),
+                                           ([('user', 'a')] * 81, True), ([('user', 'a')] + [('assistant', 'b')] * 121, True)])
+def test_session_reports_when_it_was_cut(messages, cut):
+    assert _build_session(messages)['truncated'] is cut
+
+
+def test_only_the_cut_answer_is_marked():
+    answers = _build_session([('user', 'q'), ('assistant', 'a' * 1200), ('assistant', 'a' * 1201)])['answers']
+    assert [a['truncated'] for a in answers] == [False, True]
+
+
+BUNDLED = module.sessions()
+QUOTE_FORMATS = {
+    'plain': lambda text: f'- Before: "{text}"\n  After: "고친 문장"',
+    'spaced': lambda text: f'**Before:** " {text} "\n**After:** "고친 문장"',
+    'blockquote': lambda text: 'Before:\n' + '\n'.join(f'> {line}' for line in text.split('\n')) + '\n\nAfter:\n> 고친 문장',
+}
+
+
+def validate_bundled(session_id, rewrite, habit='- 조건을 나눠 말합니다. 근거 턴: U1 [K1]'):
+    validate = next(t for t in make_tools(BUNDLED) if t.name == 'validate_coaching')
+    text = f'1. 관찰된 대화 습관\n{habit}\n\n2. Before → After 프롬프트 리라이트\n{rewrite}\n\n3. 다음 대화 개인 규칙\n- 한 번에 말한다.'
+    return validate.invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id=session_id))['issues']
+
+
+@pytest.mark.parametrize('style', QUOTE_FORMATS)
+@pytest.mark.parametrize('session_id, turn_id, text', [
+    pytest.param(s['id'], t['id'], t['text'], id=f"{s['id']}-{t['id']}") for s in BUNDLED.values() for t in s['turns'] if t['relation'] != '교정'])
+def test_validate_accepts_every_bundled_turn(session_id, turn_id, text, style):
+    assert validate_bundled(session_id, QUOTE_FORMATS[style](text)) == []
+
+
+@pytest.mark.parametrize('style', QUOTE_FORMATS)
+@pytest.mark.parametrize('text', ['아무도 하지 않은 말입니다', '현재 선택한 세션(sess-01)의 대화 트리를 조사해서\n코칭해줘.', ' ', '가짜 "그래프" 문장'])
+def test_validate_rejects_invented_before(text, style):
+    assert any('원문' in issue for issue in validate_bundled('sess-01', QUOTE_FORMATS[style](text)))
+
+
+def test_validate_rejects_a_real_quote_next_to_an_invented_one():
+    real, fake = QUOTE_FORMATS['plain'](BUNDLED['sess-01']['turns'][1]['text']), QUOTE_FORMATS['plain']('지어낸 말')
+    assert validate_bundled('sess-01', real + '\n' + fake)
+
+
+TOOL_BLAME = [
+    '- 도구 실행 실패가 뒤따랐지만, 그 실패 원인을 설명하지 않은 채 다음 수정으로 넘어가는 장면이 있습니다. 근거 턴: {} [K9]',
+    '- 도구 실행 에러가 난 뒤 에러 내용 자체를 충분히 정리하지 않은 채 다음 작업으로 넘어가는 흐름이 있습니다.\n  - 근거 턴: {} [K9]',
+]
+
+
+def tool_error_issues(store, habit):
+    validate = next(t for t in make_tools(store) if t.name == 'validate_coaching')
+    text = draft().replace('근거 턴 U1, A1.1 [K1]', habit)
+    return validate.invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))['issues']
+
+
+@pytest.mark.parametrize('habit', TOOL_BLAME)
+def test_validate_rejects_blaming_the_user_for_tool_errors(store, habit):
+    issues = tool_error_issues(store, habit.format('U1, U3'))
+    assert len(issues) == 1 and '도구 에러' in issues[0] and 'U1, U3' in issues[0]
+
+
+@pytest.mark.parametrize('habit', TOOL_BLAME)
+@pytest.mark.parametrize('said', ['실행했더니 에러가 났어', 'npm test failed 라고 나와', '버튼이 안 돼', 'Traceback (most recent call last)'])
+def test_validate_accepts_tool_error_habit_when_the_user_mentioned_it(store, habit, said):
+    store['sess-01']['turns'][2]['text'] = said
+    assert tool_error_issues(store, habit.format('U1, U3')) == []
+
+
+@pytest.mark.parametrize('habit', ['- 답변의 오류를 짧게만 지적합니다. 근거 턴: U1 [K9]', '- 도구를 지정하지 않습니다. 근거 턴: U1 [K5]\n- 다시 확인하라고만 합니다. 근거 턴: U2 [K9]'])
+def test_validate_leaves_other_habits_alone(store, habit):
+    assert tool_error_issues(store, habit) == []
+
+
+@pytest.mark.parametrize('leak', ['C:\\Users\\x', 'file:///D:/work', '/home/x/', 'https://a.test/?api_key=abcdef123'])
+def test_validate_still_reports_leaks(store, leak):
+    issues = tool_error_issues(store, f'- 습관. 근거 턴: U1 [K1] {leak}')
+    assert issues == ['비밀 키 또는 로컬 경로 노출 가능성']
+
+
+@pytest.mark.parametrize('text', ['\nBefore: "' * 2000, 'Before: "a' + '"b' * 10_000, 'Before:' + '\n> ' * 6000, 'Before: "' + '\n' * 20_000, '관찰된 습관' + '\n근거 턴 U1 도구 실패' * 1000])
+def test_validate_quotes_and_habits_do_not_stall(tools, text):
+    started = time.perf_counter()
+    tools['validate_coaching'].invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))
+    assert time.perf_counter() - started < 2

@@ -15,11 +15,23 @@ LEAK = re.compile(
 
 # Multi-format speaker prefixes (ChatGPT KO/EN, Claude, Gemini, Generic, Markdown headings)
 SPEAKER_RE = re.compile(
-    r"^\s*(?:#{1,4}\s*)?(?:\*\*)?"
+    r"^[^\S\n]*(?:#{1,4}\s*)?(?:\*\*)?"  # not \s: runs of blank lines would take quadratic time
     r"(나의\s*말|ChatGPT의\s*말|You\s+said|ChatGPT\s+said|Claude\s+said|Gemini\s+said|"
     r"User|Assistant|Human|Model|ChatGPT|Claude|Gemini|Codex|나|AI|질문|답변|Q|A)"
     r"(?:\*\*)?\s*(?:[:：]|$)\s*",
     re.I | re.M,
+)
+
+# ChatGPT wraps citations and widgets in private-use characters that only its own UI renders
+CHATGPT_MARKUP = re.compile("\ue200[^\ue200\ue201]*\ue201")
+LONE_SURROGATE = re.compile("[\ud800-\udfff]")  # half an emoji, which cannot be sent as UTF-8
+
+# Blocks that Claude Code and Codex put in front of what the person typed. static/index.html has the same list.
+SYSTEM_TAG = re.compile(
+    r"\s*<(/?)(system-reminder|command-(?:name|message|args|contents)|local-command-(?:stdout|stderr|caveat)|"
+    r"bash-(?:input|stdout|stderr)|task-notification|subagent_notification|user-prompt-submit-hook|"
+    r"ide_(?:opened_file|selection|diagnostics)|browser_instruction|environment_context|user_instructions|"
+    r"INSTRUCTIONS|user_shell_command|turn_aborted|image|pasted_content)\b[^>]*>"
 )
 
 USER_SPEAKERS = {"나의 말", "you said", "user", "human", "나", "질문", "q"}
@@ -41,22 +53,26 @@ def _build_session(
     workspace: str = "imported",
 ) -> dict:
     turns, answers = [], []
-    clean_title = title.strip()[:120]
+    truncated = False
+    clean_title = LONE_SURROGATE.sub("\ufffd", title).strip()[:120]
     topic_label = clean_title[:28] if clean_title else (agent if agent != "사용자 입력" else "불러온 대화")
     budget_chars = 55_000
     used_chars = 0
 
     for role, raw in messages:
-        text = str(raw or "").strip()
+        text = LONE_SURROGATE.sub("\ufffd", str(raw or "")).strip()
         if not text:
             continue
         if used_chars >= budget_chars:
+            truncated = True
             break
         if role == "user":
             if len(turns) >= 80:
+                truncated = True
                 break
             n = len(turns) + 1
             clipped = text[:2000]
+            truncated = truncated or len(text) > 2000
             used_chars += len(clipped)
             correction = bool(CORRECTION.search(clipped))
             turns.append(
@@ -76,15 +92,18 @@ def _build_session(
             )
         else:
             if len(answers) >= 120:
+                truncated = True
                 continue
             n = len(answers) + 1
             clipped = text[:1200]
+            truncated = truncated or len(text) > 1200
             used_chars += len(clipped)
             answers.append(
                 dict(
                     id=f"A{n}",
                     after_turn=turns[-1]["id"] if turns else None,
                     segments=[dict(id=f"A{n}.1", text=clipped)],
+                    truncated=len(text) > 1200,
                 )
             )
 
@@ -103,6 +122,7 @@ def _build_session(
         turns=turns,
         answers=answers,
         tool_errors=[],
+        truncated=truncated,
         metrics=dict(
             turn_count=count,
             human_turns=count,
@@ -155,6 +175,39 @@ def _extract_text(content, *, skip_tool_results: bool = False) -> str:
     return ""
 
 
+def _strip_system_tags(text: str) -> str:
+    """Drop leading system blocks and keep what the person typed after them."""
+    if text.lstrip().startswith("# AGENTS.md"):
+        return ""
+    pos, pasted = 0, ""
+    while match := SYSTEM_TAG.match(text, pos):
+        pos = match.end()
+        if match[1]:
+            continue
+        end = text.find(f"</{match[2]}", pos)
+        close = text.find(">", end) if end >= 0 else -1
+        if close < 0:
+            return ""
+        if match[2] == "pasted_content":
+            pasted = text[pos:end]
+        pos = close + 1
+    return text[pos:].strip() or pasted.strip()
+
+
+def _log_text(content) -> str:
+    items = content if isinstance(content, list) else [content]
+    parts = [_strip_system_tags(_extract_text([x] if isinstance(content, list) else x, skip_tool_results=True)) for x in items]
+    return "\n".join(p for p in parts if p)
+
+
+def _created_at(node: dict) -> float:
+    msg = node.get("message")
+    try:
+        return float(msg.get("create_time") or 0) if isinstance(msg, dict) else 0.0
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+
+
 def _parse_chatgpt_conv(conv: dict) -> tuple[str, list[tuple[str, str]]]:
     mapping = conv.get("mapping")
     if not isinstance(mapping, dict):
@@ -171,12 +224,7 @@ def _parse_chatgpt_conv(conv: dict) -> tuple[str, list[tuple[str, str]]]:
         ordered_nodes.reverse()
     else:
         valid_nodes = [n for n in mapping.values() if isinstance(n, dict)]
-        ordered_nodes = sorted(
-            valid_nodes,
-            key=lambda n: float(((n.get("message") or {}).get("create_time")) or 0)
-            if isinstance(n.get("message"), dict)
-            else 0.0,
-        )
+        ordered_nodes = sorted(valid_nodes, key=_created_at)
     msgs: list[tuple[str, str]] = []
     for node in ordered_nodes:
         msg = node.get("message")
@@ -186,7 +234,12 @@ def _parse_chatgpt_conv(conv: dict) -> tuple[str, list[tuple[str, str]]]:
         role = str(author.get("role") or "").lower() if isinstance(author, dict) else ""
         if role not in ("user", "assistant"):
             continue
-        txt = _extract_text(msg.get("content"))
+        # Skip calls addressed to tools (e.g. "web.run") and messages ChatGPT hides from the person
+        metadata = msg.get("metadata")
+        hidden = isinstance(metadata, dict) and metadata.get("is_visually_hidden_from_conversation")
+        if hidden or msg.get("recipient") not in (None, "all"):
+            continue
+        txt = CHATGPT_MARKUP.sub("", _extract_text(msg.get("content"))).strip()
         if txt:
             msgs.append((role, txt))
     return str(conv.get("title") or "").strip(), msgs
@@ -344,7 +397,7 @@ def _parse_jsonl(raw_text: str, title_override: str = "") -> tuple[str, list[dic
         if not isinstance(obj, dict):
             continue
         parsed_any += 1
-        if obj.get("isMeta") or obj.get("isSidechain"):
+        if obj.get("isMeta") or obj.get("isSidechain") or obj.get("isCompactSummary"):
             continue
         # Codex JSONL response_item
         if obj.get("type") == "response_item" and isinstance(obj.get("payload"), dict):
@@ -352,11 +405,14 @@ def _parse_jsonl(raw_text: str, title_override: str = "") -> tuple[str, list[dic
             p = obj["payload"]
             r = str(p.get("role") or "").lower()
             if r in ("user", "assistant"):
-                txt = _extract_text(p.get("content"), skip_tool_results=True)
-                if txt and not txt.startswith("<"):
+                txt = _log_text(p.get("content"))
+                if txt:
                     msgs.append((r, txt))
             continue
         # Claude Code JSONL or generic role/content lines
+        # (Claude Code also logs copies of each message under types such as "api-request-blob")
+        if isinstance(obj.get("message"), dict) and obj.get("type") not in (None, "message", "user", "human", "assistant", "model"):
+            continue
         msg_obj = obj.get("message") if isinstance(obj.get("message"), dict) else obj
         r = str(msg_obj.get("role") or obj.get("type") or "").lower()
         if r in ("user", "human"):
@@ -365,8 +421,8 @@ def _parse_jsonl(raw_text: str, title_override: str = "") -> tuple[str, list[dic
             role = "assistant"
         else:
             continue
-        txt = _extract_text(msg_obj.get("content") if msg_obj.get("content") is not None else obj.get("text"), skip_tool_results=True)
-        if txt and not txt.startswith("<"):
+        txt = _log_text(msg_obj.get("content") if msg_obj.get("content") is not None else obj.get("text"))
+        if txt:
             msgs.append((role, txt))
     if parsed_any >= 1 and any(r == "user" for r, _ in msgs):
         return "session_jsonl", [

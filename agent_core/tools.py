@@ -1,8 +1,64 @@
 import re
 from langchain_core.tools import tool
+from .knowledge import NO_EVIDENCE, card_ids, cited_cards, find_cards, load_knowledge
 from .store import LEAK
 
-TOOL_NAMES = ['get_tree', 'inspect_turn', 'find_patterns', 'compare_cases', 'validate_coaching']
+TOOL_NAMES = ['get_tree', 'inspect_turn', 'find_patterns', 'compare_cases', 'find_evidence', 'validate_coaching']
+
+TOOL_WORD = re.compile(r'도구|툴|명령|실행|\b(?:tool|command)', re.I)
+ERROR_WORD = re.compile(r'에러|오류|실패|\b(?:error|fail)', re.I)
+# What a person says when they saw something break. Broad on purpose: a miss here would reject a fair habit.
+USER_ERROR = re.compile(r'에러|오류|실패|버그|깨[졌지진]|멈[춰췄추]|작동|안\s*(?:돼|되|됨|됐|된|열|나와|나오|떠|뜨|보여|보이)|못\s*(?:찾|읽|불러)|'
+                        r'error|fail|exception|traceback|exit code|not found|crash|\bbugs?\b', re.I)
+
+
+def _squash(text: str) -> str:
+    return ' '.join(text.split())
+
+
+def _before_blocks(draft: str) -> list[str]:
+    """Text between each Before: and the After that follows it."""
+    blocks = re.findall(r'(?:^|\n)[-*# \t]*Before\s*(?:\*\*\s*)?[:：]\s*([\s\S]*?)(?=\n[-*# \t]*After\b|\Z)', draft, re.I)
+    if blocks:
+        return blocks
+    found = re.search(r'Before\s*[:：]', draft, re.I)
+    rest = draft[found.end():] if found else ''
+    after = re.search('After', rest, re.I)
+    return [rest[:after.start()]] if after else []
+
+
+def _real_quotes(block: str, texts: list[str]) -> list[str]:
+    """The quotes in a Before block, or [] unless all of them are in the user's turns. Whitespace is ignored."""
+    block = block.replace('\\"', '"')  # models escape quotes inside a quote
+    marked = [line.lstrip()[1:] for line in block.split('\n') if line.lstrip().startswith('>')]
+    readings = [
+        [block] if re.match(r'[\s*]*["“`]', block) else [],  # the whole block, as the original may contain quotes itself
+        ['\n'.join(marked)],
+        marked,
+        [] if marked else re.findall(r'["“]([^"“”]+)["”]', block) + re.findall(r'`([^`]+)`', block),
+    ]
+    for reading in readings:
+        quotes = [q for q in dict.fromkeys(_squash(x).strip('"“”`* ') for x in reading) if q]
+        if quotes and all(any(q in text for text in texts) for q in quotes):
+            return quotes
+    return []
+
+
+def _habits(draft: str) -> list[str]:
+    """Each habit in section 1, together with the evidence lines under it."""
+    start = re.search(r'관찰된\s*(?:대화\s*)?습관', draft)
+    section = draft[start.end():] if start else ''
+    end = re.search('Before', section, re.I)
+    habits = []
+    for line in (section[:end.start()] if end else section).split('\n'):
+        if not line.strip():
+            continue
+        belongs = line[0].isspace() or re.match(r'[-*•\s]*(?:근거\s*턴|\[K\d|연구 근거)', line)
+        if habits and belongs:
+            habits[-1] += ' ' + line
+        else:
+            habits.append(line)
+    return habits
 
 
 def make_tools(sessions: dict):
@@ -85,16 +141,28 @@ def make_tools(sessions: dict):
                 caveat='점수와 어휘 유사성은 인과 증거가 아니며 통제 사례가 없을 수 있습니다.'))
         return {'comparisons': results}
 
+    topic_guide = '\n'.join(f'- {name}: {label}' for name, label in load_knowledge()['topics'].items())
+
+    @tool(description='Look up curated research and vendor-guide cards for coaching habits, with counter-evidence. '
+                      f'Cite them as [K1]. topics must come from this list:\n{topic_guide}')
+    def find_evidence(topics: list[str]) -> dict:
+        return find_cards(topics)
+
     @tool
     def validate_coaching(draft_markdown: str, evidence_ids: list[str], session_id: str) -> dict:
-        """Validate turn citations, exact Before quotes, required Korean sections and secret/path leaks before final output."""
+        """Validate turn citations, [K1] evidence cards, exact Before quotes, required Korean sections and secret/path leaks before final output."""
         issues, verified = [], []
         s = get(session_id)
         if not s:
             return dict(passed=False, issues=['unknown_session'], verified_ids=[])
         def ids_of(record):
             return {t['id'] for t in record.get('turns', [])} | {a['id'] for a in record.get('answers', [])} | {seg['id'] for a in record.get('answers', []) for seg in a.get('segments', [])}
-        refs = set(evidence_ids) | set(re.findall(r'(?<![\w.])(?:[\w-]+:)?[UA]\d+(?:\.\d+)?\b', draft_markdown))
+        def user_text(ref):
+            sid, tid = ref.rsplit(':', 1) if ':' in ref else (session_id, ref)
+            return next((t.get('text', '') for t in sessions.get(sid, {}).get('turns', []) if t['id'] == tid), '')
+        listed = {ref.strip(' []') for ref in evidence_ids}
+        listed_cards = {ref for ref in listed if re.fullmatch(r'K\d+', ref)}
+        refs = (listed - listed_cards) | set(re.findall(r'(?<![\w.])(?:[\w-]{1,64}:)?[UA]\d+(?:\.\d+)?\b', draft_markdown))
         if not refs:
             issues.append('근거 턴 ID가 필요합니다.')
         for ref in sorted(refs):
@@ -103,21 +171,38 @@ def make_tools(sessions: dict):
                 verified.append(ref)
             else:
                 issues.append(f'존재하지 않는 근거: {ref}')
-        for label, pattern in [('관찰된 습관', r'관찰된\s*(?:대화\s*)?습관'), ('근거 턴', r'근거\s*턴'), ('Before->After', r'Before[\s\S]*After'), ('다음 대화 규칙', r'다음\s*대화[\s\S]*규칙')]:
-            if not re.search(pattern, draft_markdown, re.I):
+        cited = cited_cards(draft_markdown)
+        for ref in sorted(cited | listed_cards):
+            if ref in card_ids():
+                verified.append(ref)
+            else:
+                issues.append(f'존재하지 않는 근거 카드: {ref}')
+        if not cited and NO_EVIDENCE not in draft_markdown:
+            issues.append(f'습관마다 [K1] 형식의 근거 카드 또는 "{NO_EVIDENCE}"을 표시해야 합니다.')
+        for label, first, then in [('관찰된 습관', r'관찰된\s*(?:대화\s*)?습관', ''), ('근거 턴', r'근거\s*턴', ''), ('Before->After', 'Before', 'After'), ('다음 대화 규칙', r'다음\s*대화', '규칙')]:
+            found = re.search(first, draft_markdown, re.I)
+            if not found or not re.search(then, draft_markdown[found.end():], re.I):
                 issues.append(f'필수 섹션 누락: {label}')
-        before_matches = list(re.finditer(r'(?:^|\n)\s*(?:\*\*|[-*]\s*)?Before\s*(?:\*\*)?\s*[:：]\s*([\s\S]*?)(?=(?:^|\n)\s*(?:\*\*|[-*]\s*)?After\b|\Z)', draft_markdown, re.I))
-        before_block = '\n'.join(m.group(1) for m in before_matches)
-        if not before_block:
-            fallback = re.search(r'Before\s*[:：]\s*([\s\S]*?)(?=After)', draft_markdown, re.I)
-            before_block = fallback.group(1) if fallback else ''
-        quotes = re.findall(r'["“](.+?)["”]|^\s*>\s*(.+)$|`([^`]+)`', before_block, re.M)
-        real_text = [t.get('text', '') for t in s.get('turns', [])]
-        extracted = [next(x for x in group if x).strip() for group in quotes]
-        if not extracted or any(not q or not any(q in text for text in real_text) for q in extracted):
-            issues.append('Before는 현재 세션 사용자 원문을 따옴표 또는 인용 블록으로 정확히 인용해야 합니다.')
-        if LEAK.search(draft_markdown):
+        turns = s.get('turns', [])
+        texts = [_squash(t.get('text', '')) for t in turns]
+        quotes = [_real_quotes(block, texts) for block in _before_blocks(draft_markdown)]
+        if not quotes or not all(quotes):
+            issues.append(f'Before는 지금 받은 요청이 아니라 {session_id}의 사용자 턴 원문을 따옴표 또는 인용 블록으로 정확히 인용해야 합니다.')
+        # Imported sessions get this label from a rough word match, so only bundled ones are held to it
+        if s.get('source') not in ('pasted', 'imported'):
+            for q in (q for found in quotes for q in found):
+                hits = [i for i, text in enumerate(texts) if q in text]
+                if hits and all(turns[i].get('relation') == '교정' for i in hits):
+                    cause = next((t['id'] for t in reversed(turns[:hits[0]]) if t.get('relation') != '교정'), None)
+                    if cause:
+                        issues.append(f'{turns[hits[0]]["id"]}은 앞 발화를 바로잡은 턴이라 Before로 쓸 수 없습니다. 원인이 된 앞 턴({cause})을 고치세요.')
+        for habit in _habits(draft_markdown):
+            if ERROR_WORD.search(habit) and TOOL_WORD.search(habit):
+                cited_turns = re.findall(r'(?<![\w.])(?:[\w-]{1,64}:)?U\d+', habit)
+                if not any(USER_ERROR.search(user_text(ref)) for ref in cited_turns):
+                    issues.append(f'도구 에러를 사용자 습관으로 적었지만 근거 턴({", ".join(cited_turns) or "없음"})에서 사용자는 에러를 말하지 않았습니다. 이 습관을 빼세요.')
+        if LEAK.search(re.sub(r'\b(?:https?|file)://', '', draft_markdown)):  # the filter reads "s:/" as a drive path
             issues.append('비밀 키 또는 로컬 경로 노출 가능성')
         return dict(passed=not issues, issues=issues, verified_ids=verified)
 
-    return [get_tree, inspect_turn, find_patterns, compare_cases, validate_coaching]
+    return [get_tree, inspect_turn, find_patterns, compare_cases, find_evidence, validate_coaching]
