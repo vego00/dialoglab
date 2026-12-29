@@ -199,9 +199,13 @@ async def chat_stream(body: ChatRequest, request: Request):
             raise HTTPException(422, '붙여넣은 대화 형식이 올바르지 않습니다.')
         store[pasted['id']] = pasted
         imported_ids.append(pasted['id'])
-    active_id = body.session_id or (imported_ids[0] if imported_ids else next(iter(store), None))
-    if active_id and active_id not in store:
+    active_id = body.session_id or (imported_ids[0] if imported_ids else None)
+    if not active_id:
+        raise HTTPException(422, '먼저 대화를 불러오거나 예시 대화를 열어 주세요.')
+    if active_id not in store:
         raise HTTPException(404, 'Session not found')
+    # The bundled example is not the visitor's, so it must not count towards patterns in their own conversations
+    store = {sid: s for sid, s in store.items() if (sid in imported_ids) == (active_id in imported_ids)}
     if effective_key and not byok:
         if not allow_request(client_ip(request)):
             raise HTTPException(429, '서버 키 사용은 IP당 시간당 20회로 제한됩니다.', headers={'Retry-After': '3600'})

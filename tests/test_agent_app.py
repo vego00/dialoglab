@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -143,7 +144,7 @@ def events(response):
 
 
 def test_no_key(client):
-    result = events(client.post('/api/chat/stream', json={'message': '분석'}))
+    result = events(client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01'}))
     assert [e[0] for e in result] == ['meta', 'error', 'done']
     assert result[1][1]['code'] == 'missing_api_key'
 
@@ -176,9 +177,9 @@ def test_rate_limit_and_byok(client, monkeypatch):
     monkeypatch.setenv('OPENAI_API_KEY', 'server-key')
     monkeypatch.setattr(module, 'RATE_LIMIT', 1)
     monkeypatch.setattr(module, 'build_agent', lambda *a: FakeAgent())
-    assert client.post('/api/chat/stream', json={'message': '분석'}).status_code == 200
-    assert client.post('/api/chat/stream', json={'message': '분석'}).status_code == 429
-    assert client.post('/api/chat/stream', json={'message': '분석', 'api_key': 'byok-key'}).status_code == 200
+    assert client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01'}).status_code == 200
+    assert client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01'}).status_code == 429
+    assert client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01', 'api_key': 'byok-key'}).status_code == 200
 
 
 def test_invalid_body_does_not_echo_key(client):
@@ -190,7 +191,7 @@ def test_stream_failure(client, monkeypatch):
     def broken(*args):
         raise ValueError('secret-key')
     monkeypatch.setattr(module, 'build_agent', broken)
-    result = events(client.post('/api/chat/stream', json={'message': '분석', 'api_key': 'secret-key'}))
+    result = events(client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01', 'api_key': 'secret-key'}))
     assert result[-2][1]['code'] == 'agent_error'
     assert 'secret-key' not in str(result)
 
@@ -203,7 +204,7 @@ def test_timeout(client, monkeypatch):
             yield {}
     monkeypatch.setattr(module, 'BUDGET_SECONDS', .01)
     monkeypatch.setattr(module, 'build_agent', lambda *a: SlowAgent())
-    result = events(client.post('/api/chat/stream', json={'message': '분석', 'api_key': 'key'}))
+    result = events(client.post('/api/chat/stream', json={'message': '분석', 'session_id': 'sess-01', 'api_key': 'key'}))
     assert result[-2][1]['code'] == 'timeout'
 
 
@@ -377,9 +378,9 @@ def test_real_deep_agent_handles_eight_sequential_tool_calls(store):
     assert '/AGENTS.md' in out.get('files', {})
 
 
-@pytest.mark.parametrize('quoted', ['@"자료.zip" 이걸로 "버튼"을 만들어 줘', '@\\"자료.zip\\" 이걸로 \\"버튼\\"을 만들어 줘'])
+@pytest.mark.parametrize('quoted', ['@"노트.txt" 이걸로 "버튼"을 만들어 줘', '@\\"노트.txt\\" 이걸로 \\"버튼\\"을 만들어 줘'])
 def test_validate_accepts_before_that_contains_quotes(store, quoted):
-    store['sess-01']['turns'][0]['text'] = '@"자료.zip" 이걸로 "버튼"을 만들어 줘'
+    store['sess-01']['turns'][0]['text'] = '@"노트.txt" 이걸로 "버튼"을 만들어 줘'
     validate = next(t for t in make_tools(store) if t.name == 'validate_coaching')
     text = draft().replace('버튼을 만들어 줘"', quoted + '"', 1)
     assert validate.invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))['issues'] == []
@@ -590,7 +591,31 @@ def test_only_the_cut_answer_is_marked():
     assert [a['truncated'] for a in answers] == [False, True]
 
 
-BUNDLED = module.sessions()
+SHIPPED = next(iter(module.sessions().values()))
+# Invented turns that are hard to quote exactly
+HARD_TEXTS = {
+    'line-breaks': '표를 두 개로 나눠줘\n\n첫 표는 과목별\n둘째 표는 요일별',
+    'double-quotes': '@"[LOCAL_PATH] 시간표.csv" 열어서 "합계" 칸은 빼고 "평균"만 남겨줘',
+    'ends-with-quote': '버튼 이름을 "저장하고 닫기"',
+    'web-link': 'https://docs.example.test/guide?page=2 여기 나온 순서대로 해줘\nhttp://example.test 는 무시하고',
+    'file-link': '메모는 file://[LOCAL_PATH]/메모.txt 에 있어',
+    'placeholders': '[Image #1] 1. [안내문]([LINK_DOCS])   2. [](https://img.example.test/a?b=1&c=2) 이 둘만 써',
+    'own-blockquote': '> 어제 받은 답변\n이 부분이 이해가 안 가',
+    'markdown': '# 제목\n- `print("hi")` 줄은 **그대로** 두고\n- 나머지는 지워줘',
+    'spacing': '칸을\t\t맞춰서   세 줄로  \n   써줘',
+    'curly-quotes': '“둥근 따옴표”로 바꿔줘',
+    'after-line': '순서를 바꿔줘\nAfter 라는 줄이 위로 오게',
+}
+def bundled(session_id, texts, corrections=()):
+    turns = [dict(id=f'U{i}', text=text, after=i - 1, topic='시험', relation='교정' if f'U{i}' in corrections else '이어감',
+                  target=None, parent=None, column=0, sentiment='neutral') for i, text in enumerate(texts, 1)]
+    metrics = dict(correction_turns=len(corrections), harness_score=None, satisfaction_score=None, tool_success_rate=None)
+    return dict(id=session_id, title='시험 대화', agent='Claude', source='example', turns=turns, answers=[], tool_errors=[], metrics=metrics)
+
+
+HARD = bundled('sess-01', HARD_TEXTS.values())
+SMALL = bundled('small', ['책 목록을 정리해줘', '빌린 날 기준으로 세어줘', '아 빌린 날 아니고 다 읽은 날', '그래프도 그려줘', '원그래프 말고 막대로'], ('U3', 'U5'))
+BUNDLED = {s['id']: s for s in (HARD, SMALL)}
 QUOTE_FORMATS = {
     'plain': lambda text: f'- Before: "{text}"\n  After: "고친 문장"',
     'spaced': lambda text: f'**Before:** " {text} "\n**After:** "고친 문장"',
@@ -605,14 +630,14 @@ def validate_bundled(session_id, rewrite, habit='- 조건을 나눠 말합니다
 
 
 @pytest.mark.parametrize('style', QUOTE_FORMATS)
-@pytest.mark.parametrize('session_id, turn_id, text', [
-    pytest.param(s['id'], t['id'], t['text'], id=f"{s['id']}-{t['id']}") for s in BUNDLED.values() for t in s['turns'] if t['relation'] != '교정'])
-def test_validate_accepts_every_bundled_turn(session_id, turn_id, text, style):
+@pytest.mark.parametrize('session_id, text', [
+    pytest.param('sess-01', text, id=name) for name, text in HARD_TEXTS.items()])
+def test_validate_accepts_exact_quotes(session_id, text, style):
     assert validate_bundled(session_id, QUOTE_FORMATS[style](text)) == []
 
 
 @pytest.mark.parametrize('style', QUOTE_FORMATS)
-@pytest.mark.parametrize('text', ['아무도 하지 않은 말입니다', '현재 선택한 세션(sess-01)의 대화 트리를 조사해서\n코칭해줘.', ' ', '가짜 "그래프" 문장'])
+@pytest.mark.parametrize('text', ['아무도 하지 않은 말입니다', '현재 선택한 세션(sess-01)의 대화 트리를 조사해서\n코칭해줘.', ' ', '가짜 "합계" 문장'])
 def test_validate_rejects_invented_before(text, style):
     assert any('원문' in issue for issue in validate_bundled('sess-01', QUOTE_FORMATS[style](text)))
 
@@ -663,3 +688,73 @@ def test_validate_quotes_and_habits_do_not_stall(tools, text):
     started = time.perf_counter()
     tools['validate_coaching'].invoke(dict(draft_markdown=text, evidence_ids=['U1'], session_id='sess-01'))
     assert time.perf_counter() - started < 2
+
+
+def test_only_one_example_is_bundled(client, monkeypatch):
+    monkeypatch.undo()
+    listed = client.get('/api/sessions').json()
+    assert len(listed) == 1 and listed[0]['title'].startswith('예시') and listed[0]['source'] == 'example'
+    assert [listed[0]['metrics'][k] for k in ('harness_score', 'satisfaction_score', 'tool_success_rate')] == [None] * 3
+
+
+def test_example_is_consistent():
+    # Holds for any example: every link in the tree leads somewhere and the counts match
+    turns, answers = SHIPPED['turns'], SHIPPED['answers']
+    ids = [t['id'] for t in turns]
+    assert ids == [f'U{i}' for i in range(1, len(turns) + 1)] and SHIPPED['open_at'] in ids
+    known = set(ids) | {a['id'] for a in answers}
+    assert all(t['parent'] in ids for t in turns if t['parent']) and all(a['after_turn'] in ids for a in answers)
+    assert all(t['target'].split('.')[0] in known for t in turns if t['target'])
+    m = SHIPPED['metrics']
+    assert m['correction_turns'] == sum(t['relation'] == '교정' for t in turns) and m['human_turns'] == len(turns)
+    assert m['correction_rate'] == round(100 * m['correction_turns'] / len(turns), 1)
+
+
+def test_example_holds_no_account_or_home_path():
+    text = json.dumps(SHIPPED, ensure_ascii=False)
+    assert not re.search(r'[\w.]+@[\w.]+\.\w+|(?<![a-z])[A-Za-z]:[\\/]|/(?:Users|home)/|faviconV2', text)
+
+
+@pytest.mark.parametrize('turn, cause', [('U3', 'U2'), ('U5', 'U4')])
+def test_corrections_point_to_the_turn_before(turn, cause):
+    text = next(t['text'] for t in SMALL['turns'] if t['id'] == turn)
+    issues = validate_bundled('small', QUOTE_FORMATS['plain'](text))
+    assert len(issues) == 1 and f'({cause})' in issues[0]
+
+
+def test_tools_work_with_a_single_unscored_session():
+    tools = {t.name: t for t in make_tools({'small': SMALL})}
+    assert tools['get_tree'].invoke({'session_id': 'small'})['metrics']['harness_score'] is None
+    patterns = tools['find_patterns'].invoke({'min_corrections': 1})
+    assert patterns['denominator'] == patterns['matched_count'] == 1
+    result = tools['compare_cases'].invoke({'case_ids': ['small']})
+    assert result['comparisons'][0]['controls'] == [] and '비교' in result['note']
+
+
+def test_compare_cases_has_no_note_when_controls_exist(tools):
+    assert 'note' not in tools['compare_cases'].invoke({'case_ids': ['sess-01']})
+
+
+@pytest.fixture
+def agent_store(client, monkeypatch):
+    seen = {}
+
+    class FakeAgent:
+        async def astream_events(self, *args, **kwargs):
+            return
+            yield
+    monkeypatch.setattr(module, 'build_agent', lambda key, sessions: seen.update(sessions) or FakeAgent())
+    return seen
+
+
+def test_chat_without_a_conversation_does_not_pick_one(client, agent_store):
+    response = client.post('/api/chat/stream', json={'message': '분석', 'api_key': 'k'})
+    assert response.status_code == 422 and '대화' in response.json()['detail']
+    assert agent_store == {}
+
+
+@pytest.mark.parametrize('active, expected', [('import-01', {'import-01'}), (None, {'import-01'}), ('sess-01', {'sess-01', 'sess-02'})])
+def test_imported_conversations_are_not_mixed_with_bundled_ones(client, agent_store, active, expected):
+    mine = {**parse_chat('User: 안녕\nAssistant: 네'), 'id': 'import-01'}
+    response = client.post('/api/chat/stream', json={'message': '분석', 'api_key': 'k', 'session_id': active, 'pasted_sessions': [mine]})
+    assert response.status_code == 200 and set(agent_store) == expected
